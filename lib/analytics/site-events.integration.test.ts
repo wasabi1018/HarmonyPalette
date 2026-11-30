@@ -35,6 +35,7 @@ before(async () => {
   }
   await db.exec("insert into public.site_daily_events(event_name,event_date,event_count) values ('home_view','2026-01-01',42),('unique_visitor','2026-01-01',7)");
   await db.exec(await readFile(resolve("supabase/migrations/20261019005948_site_analytics_crowd_forecast.sql"), "utf8"));
+  await db.exec(await readFile(resolve("supabase/migrations/20261130044219_site_page_views.sql"), "utf8"));
   await db.exec("set role service_role");
   route = await import("@/app/api/analytics/event/route");
 });
@@ -79,6 +80,18 @@ test("all existing events and the deduplicated daily visitor RPC keep working", 
   assert.equal(rows[0].count, 1);
 });
 
+test("each page display adds one PV independently of visits and article counts", async () => {
+  for (let display = 0; display < 3; display++) {
+    assert.equal((await route.POST(request("page_view"))).status, 204);
+  }
+  const { rows } = await db.query<{ count: number; japan_date: boolean }>(
+    "select event_count::int as count, event_date = timezone('Asia/Tokyo',now())::date as japan_date from public.site_daily_events where event_name='page_view'",
+  );
+  assert.deepEqual(rows, [{ count: 3, japan_date: true }]);
+  assert.equal((await route.POST(request("page_view", "https://other.test"))).status, 403);
+  assert.equal((await db.query<{ count: number }>("select event_count::int as count from public.site_daily_events where event_name='page_view'")).rows[0].count, 3);
+});
+
 test("invalid and cross-origin events cannot change the stored count", async () => {
   for (const value of ["unknown", "unique_visitor", "", null, 5]) {
     assert.equal((await route.POST(request(value))).status, 400);
@@ -96,6 +109,7 @@ test("only the server role can call the counting function or write daily aggrega
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`reset role; set role ${role}`);
       await assert.rejects(db.query("select public.increment_site_analytics_event('crowd_forecast_view')"), /permission denied/);
+      await assert.rejects(db.query("select public.increment_site_analytics_event('page_view')"), /permission denied/);
       await assert.rejects(db.query("insert into public.site_daily_events(event_name,event_date) values('crowd_forecast_view',current_date)"), /permission denied/);
     }
   } finally {

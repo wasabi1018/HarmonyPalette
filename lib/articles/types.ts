@@ -1,5 +1,6 @@
-import type { GuideAssignment } from "@/lib/guides/model";
 import type { ArticleTravel } from "@/lib/travel/spots";
+import type { GuideAssignment } from "@/lib/guides/model";
+import type { ArticleAnalyticsPeriod } from "@/lib/articles/analytics-period";
 export type ArticleStatus = "draft" | "scheduled" | "published";
 export type ArticleDestination = "articles" | "guide";
 
@@ -42,6 +43,7 @@ export type ArticleMedia = {
 
 export type ArticleAnalyticsPoint = {
   date: string;
+  pageViews: number;
   uniqueVisitors: number;
   views: number;
   homeVisits: number;
@@ -54,6 +56,7 @@ export type ArticleAnalyticsPoint = {
 export type ArticleAnalyticsTotals = Omit<ArticleAnalyticsPoint, "date">;
 
 export type SiteAnalyticsEvent =
+  | "page_view"
   | "home_view"
   | "crowd_forecast_view"
   | "plan_created"
@@ -69,9 +72,12 @@ export type ArticleAnalyticsItem = {
   cumulativeViews: number;
 };
 
-export type ArticleAnalyticsData = {
-  rangeDays: number;
+export type ArticleAnalyticsData = ArticleAnalyticsPeriod & {
   cumulative: ArticleAnalyticsTotals;
+  totalPageViews: number;
+  todayPageViews: number;
+  averagePageViews: number;
+  pageViewsStartedAt: string | null;
   totalDailyUniqueVisitors: number;
   todayUniqueVisitors: number;
   averageDailyUniqueVisitors: number;

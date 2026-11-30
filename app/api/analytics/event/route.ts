@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const SITE_EVENTS = new Set<SiteAnalyticsEvent>([
+  "page_view",
   "home_view",
   "crowd_forecast_view",
   "plan_created",

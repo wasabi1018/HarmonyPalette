@@ -27,6 +27,7 @@ Open the Supabase SQL Editor for the project and run:
 - `supabase/migrations/20260822001455_retention_and_revision_limits.sql`
 - `supabase/migrations/20260929061751_daily_unique_visitors.sql`
 - `supabase/migrations/20261019005948_site_analytics_crowd_forecast.sql`
+- `supabase/migrations/20261130044219_site_page_views.sql`
 
 This creates the import history, source documents, schedule versions, character
 relations, attraction operation data, article and tag tables, public read
@@ -43,6 +44,12 @@ The site analytics migration adds the same privacy-friendly daily totals for
 TOP page visits, newly created My Plans, plan image saves, and plan shares.
 The crowd-forecast analytics migration adds crowd forecast page visits to the
 allowed events while preserving existing totals and daily unique visitors.
+The page-views migration adds the independent `page_view` event for public page
+displays. Apply it before deploying the PV tracker. Reloads and navigation to a
+different pathname count again; admin pages and query-only filter changes do not.
+Only daily totals are stored, without URLs or individual browsing histories.
+PV history begins with the first recorded display; older visit/article counts
+cannot be converted to whole-site PV and are shown as unmeasured.
 The daily unique-visitors migration adds same-day browser deduplication. It
 stores only date-scoped SHA-256 hashes for the current and previous Japan-time
 day, while preserving only aggregate daily counts for older dates.
@@ -114,7 +121,7 @@ After applying the articles migration, sign in and open `/admin/articles`.
   restore it later. Permanent deletion is only available inside the trash.
 - Open `/admin/media` to upload reusable images and maintain alternative text.
   Images referenced by a current article or revision cannot be deleted.
-- Open `/admin/analytics` to compare 7, 30, or 90 days of TOP and crowd forecast page visits,
+- Open `/admin/analytics` to select a calendar month or compare 7, 30, or 90 days of whole-site PV, TOP and crowd forecast page visits,
   daily unique browsers, newly created My Plans, plan image saves, plan shares,
   and article traffic, review popular articles, and export the aggregate data
   as CSV.

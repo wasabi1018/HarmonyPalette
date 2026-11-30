@@ -7,26 +7,12 @@ import type {
   SiteAnalyticsEvent,
 } from "@/lib/articles/types";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { analyticsDates, getAnalyticsPeriod } from "@/lib/articles/analytics-period";
 
 type Row = Record<string, unknown>;
 
 function asText(value: unknown) {
   return typeof value === "string" ? value : "";
-}
-
-function japanDate(value = new Date()) {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(value);
-}
-
-function dateDaysAgo(days: number, now: Date) {
-  const date = new Date(now);
-  date.setUTCDate(date.getUTCDate() - days);
-  return japanDate(date);
 }
 
 export async function incrementArticleView(slug: string) {
@@ -98,13 +84,11 @@ async function listSiteEventRows(today: string) {
   return rows;
 }
 
-export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAnalyticsData> {
-  const days = [7, 30, 90].includes(rangeDays) ? rangeDays : 30;
+export async function getArticleAnalytics(selection: number | string): Promise<ArticleAnalyticsData> {
+  const period = getAnalyticsPeriod(selection);
+  const { rangeDays: days, startDate, endDate, today } = period;
   const client = getSupabaseAdminClient();
   if (!client) throw new Error("Supabaseのサーバー用秘密鍵が設定されていません。");
-  const now = new Date();
-  const startDate = dateDaysAgo(days - 1, now);
-  const today = japanDate(now);
   const [{ data: articles, error: articlesError }, views, siteEvents] = await Promise.all([
     client
       .from("articles")
@@ -130,6 +114,7 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     }),
   );
   const cumulative: ArticleAnalyticsTotals = {
+    pageViews: 0,
     uniqueVisitors: 0,
     views: 0,
     homeVisits: 0,
@@ -139,6 +124,9 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     planShares: 0,
   };
   const dateTotals = new Map<string, number>();
+  const pageViewTotals = new Map<string, number>();
+  let pageViewsStartedAt: string | null = null;
+  let totalPageViews = 0;
   const uniqueVisitorTotals = new Map<string, number>();
   const homeVisitTotals = new Map<string, number>();
   const crowdForecastVisitTotals = new Map<string, number>();
@@ -164,7 +152,7 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     const article = articleMap.get(asText(row.article_id));
     cumulative.views += count;
     if (article) article.cumulativeViews += count;
-    if (date < startDate) return;
+    if (date < startDate || date > endDate) return;
     if (article) article.views += count;
     dateTotals.set(date, (dateTotals.get(date) || 0) + count);
     totalViews += count;
@@ -175,13 +163,21 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     const count = Number(row.event_count || 0);
     const date = asText(row.event_date);
     const eventName = asText(row.event_name);
+    if (eventName === "page_view") {
+      cumulative.pageViews += count;
+      if (!pageViewsStartedAt || date < pageViewsStartedAt) pageViewsStartedAt = date;
+    }
     if (eventName === "unique_visitor") cumulative.uniqueVisitors += count;
     if (eventName === "home_view") cumulative.homeVisits += count;
     if (eventName === "crowd_forecast_view") cumulative.crowdForecastVisits += count;
     if (eventName === "plan_created") cumulative.planCreations += count;
     if (eventName === "plan_image_saved") cumulative.planImageSaves += count;
     if (eventName === "plan_shared") cumulative.planShares += count;
-    if (date < startDate) return;
+    if (date < startDate || date > endDate) return;
+    if (eventName === "page_view") {
+      pageViewTotals.set(date, (pageViewTotals.get(date) || 0) + count);
+      totalPageViews += count;
+    }
     if (eventName === "unique_visitor") {
       uniqueVisitorTotals.set(date, (uniqueVisitorTotals.get(date) || 0) + count);
     }
@@ -212,10 +208,10 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     }
   });
 
-  const daily = Array.from({ length: days }, (_, index) => {
-    const date = dateDaysAgo(days - index - 1, now);
+  const daily = analyticsDates(period).map((date) => {
     return {
       date,
+      pageViews: pageViewTotals.get(date) || 0,
       uniqueVisitors: uniqueVisitorTotals.get(date) || 0,
       views: dateTotals.get(date) || 0,
       homeVisits: homeVisitTotals.get(date) || 0,
@@ -233,10 +229,17 @@ export async function getArticleAnalytics(rangeDays: number): Promise<ArticleAna
     (total, point) => total + point.uniqueVisitors,
     0,
   );
+  const pageViewDays = daily.filter((point) => (
+    pageViewsStartedAt !== null && point.date >= pageViewsStartedAt
+  )).length;
 
   return {
-    rangeDays: days,
+    ...period,
     cumulative,
+    totalPageViews,
+    todayPageViews: pageViewTotals.get(today) || 0,
+    averagePageViews: pageViewDays ? Math.round((totalPageViews / pageViewDays) * 10) / 10 : 0,
+    pageViewsStartedAt,
     totalDailyUniqueVisitors,
     todayUniqueVisitors: uniqueVisitorTotals.get(today) || 0,
     averageDailyUniqueVisitors: Math.round((totalDailyUniqueVisitors / days) * 10) / 10,

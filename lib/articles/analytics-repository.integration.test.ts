@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, beforeEach, mock, test } from "node:test";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { analyticsDates, getAnalyticsPeriod } from "./analytics-period";
 
 type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = {};
@@ -93,6 +94,7 @@ test("all seven cumulative totals stay unchanged across periods while daily tota
     const data = await repository.getArticleAnalytics(days);
     const eventTotal = days === 7 ? 7 : 27;
     assert.deepEqual(data.cumulative, {
+      pageViews: 0,
       uniqueVisitors: 127, views: 139, homeVisits: 127, crowdForecastVisits: 127,
       planCreations: 127, planImageSaves: 127, planShares: 127,
     });
@@ -145,7 +147,7 @@ test("empty data returns zero cumulative totals and invalid periods fall back to
   tables.site_daily_events = [];
   const data = await repository.getArticleAnalytics(365);
   assert.equal(data.rangeDays, 30);
-  assert.deepEqual(Object.values(data.cumulative), [0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(Object.values(data.cumulative), [0, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(data.daily.length, 30);
   assert.deepEqual(data.topArticles, []);
 });
@@ -176,4 +178,119 @@ test("failed cumulative reads surface an error rather than silently displaying i
   await assert.rejects(() => repository.getArticleAnalytics(7), /read failed/);
   configured = false;
   await assert.rejects(() => repository.getArticleAnalytics(7), /秘密鍵/);
+});
+
+test("a past month includes its boundaries and excludes other months from all metrics and rankings", async () => {
+  tables.article_daily_views.push(
+    { article_id: "a", view_date: "2026-08-31", view_count: 90 },
+    { article_id: "a", view_date: "2026-09-01", view_count: 2 },
+    { article_id: "b", view_date: "2026-09-30", view_count: 5 },
+    { article_id: "a", view_date: "2026-10-01", view_count: 80 },
+  );
+  for (const event_name of ["unique_visitor", "home_view", "crowd_forecast_view", "plan_created", "plan_image_saved", "plan_shared"]) {
+    tables.site_daily_events.push(
+      { event_name, event_date: "2026-08-31", event_count: 90 },
+      { event_name, event_date: "2026-09-01", event_count: 2 },
+      { event_name, event_date: "2026-09-30", event_count: 5 },
+      { event_name, event_date: "2026-10-01", event_count: 80 },
+    );
+  }
+  const month = await repository.getArticleAnalytics("2026-09");
+  const rolling = await repository.getArticleAnalytics(30);
+  assert.equal(month.month, "2026-09");
+  assert.equal(month.rangeDays, 30);
+  assert.equal(month.startDate, "2026-09-01");
+  assert.equal(month.endDate, "2026-09-30");
+  assert.equal(month.daily.length, 30);
+  assert.equal(month.daily[0].date, "2026-09-01");
+  assert.equal(month.daily.at(-1)?.date, "2026-09-30");
+  for (const metric of ["uniqueVisitors", "views", "homeVisits", "crowdForecastVisits", "planCreations", "planImageSaves", "planShares"] as const) {
+    assert.equal(month.daily[0][metric], 2);
+    assert.equal(month.daily.at(-1)?.[metric], 5);
+    assert.equal(month.daily.reduce((sum, point) => sum + point[metric], 0), 7);
+  }
+  for (const total of [month.totalDailyUniqueVisitors, month.totalViews, month.homeVisits, month.crowdForecastVisits, month.planCreations, month.planImageSaves, month.planShares]) assert.equal(total, 7);
+  assert.equal(month.averageDailyUniqueVisitors, 0.2);
+  assert.equal(month.averageViews, 0.2);
+  assert.deepEqual(month.topArticles.map(({ id, views }) => ({ id, views })), [{ id: "b", views: 5 }, { id: "a", views: 2 }]);
+  assert.deepEqual(month.cumulative, rolling.cumulative);
+});
+
+test("the current month stops at today in Japan and uses elapsed days for averages", async () => {
+  const data = await repository.getArticleAnalytics("2026-10");
+  assert.equal(data.month, "2026-10");
+  assert.equal(data.today, "2026-10-14");
+  assert.equal(data.startDate, "2026-10-01");
+  assert.equal(data.endDate, "2026-10-14");
+  assert.equal(data.rangeDays, 14);
+  assert.equal(data.daily.length, 14);
+  assert.equal(data.totalDailyUniqueVisitors, 27);
+  assert.equal(data.totalViews, 39);
+  assert.equal(data.averageDailyUniqueVisitors, 1.9);
+  assert.equal(data.averageViews, 2.8);
+  assert.equal(data.todayViews, 16);
+});
+
+test("calendar months handle leap years, year boundaries, and months without measurements", async () => {
+  for (const [month, days] of [["2024-02", 29], ["2025-02", 28], ["2025-12", 31], ["2026-01", 31], ["2026-04", 30]] as const) {
+    const data = await repository.getArticleAnalytics(month);
+    assert.equal(data.rangeDays, days);
+    assert.equal(data.daily[0].date, `${month}-01`);
+    assert.equal(data.daily.at(-1)?.date, `${month}-${days}`);
+    assert.equal(data.totalViews, 0);
+    assert.equal(data.totalDailyUniqueVisitors, 0);
+    assert.deepEqual(data.topArticles, []);
+  }
+  const firstOfMonth = getAnalyticsPeriod("2026-11", new Date("2026-10-31T15:00:00Z"));
+  assert.equal(firstOfMonth.rangeDays, 1);
+  assert.deepEqual(analyticsDates(firstOfMonth), ["2026-11-01"]);
+});
+
+test("invalid and future months fall back to 30 days", async () => {
+  for (const month of ["2026-13", "2026-00", "2026-1", "2026-10-01", "0000-01", "2026-11", "invalid", ""]) {
+    const data = await repository.getArticleAnalytics(month);
+    assert.equal(data.month, null);
+    assert.equal(data.rangeDays, 30);
+    assert.equal(data.startDate, "2026-09-15");
+    assert.equal(data.endDate, "2026-10-14");
+  }
+});
+
+test("PV counts only page_view events, uses month boundaries, and keeps independent cumulative totals", async () => {
+  tables.site_daily_events.push(
+    { event_name: "page_view", event_date: "2026-09-15", event_count: 50 },
+    { event_name: "page_view", event_date: "2026-09-30", event_count: 60 },
+    { event_name: "page_view", event_date: "2026-10-01", event_count: 4 },
+    { event_name: "page_view", event_date: "2026-10-14", event_count: 10 },
+    { event_name: "page_view", event_date: "2026-10-15", event_count: 999 },
+  );
+  const past = await repository.getArticleAnalytics("2026-09");
+  assert.equal(past.totalPageViews, 110);
+  assert.equal(past.cumulative.pageViews, 124);
+  assert.equal(past.pageViewsStartedAt, "2026-09-15");
+  assert.equal(past.averagePageViews, 6.9); // 16 days with measurement coverage, including zeros.
+  assert.equal(past.daily.reduce((sum, point) => sum + point.pageViews, 0), 110);
+  assert.equal(past.totalViews, 0); // Article counts and visits cannot be used as total PV.
+  const current = await repository.getArticleAnalytics("2026-10");
+  assert.equal(current.totalPageViews, 14);
+  assert.equal(current.todayPageViews, 10);
+  assert.equal(current.averagePageViews, 1);
+  assert.equal(current.cumulative.pageViews, past.cumulative.pageViews);
+  const rolling = await repository.getArticleAnalytics(7);
+  assert.equal(rolling.totalPageViews, 10);
+  assert.equal(rolling.cumulative.pageViews, 124);
+});
+
+test("PV before tracking is distinguishable from a measured period with zero views", async () => {
+  const untracked = await repository.getArticleAnalytics("2026-09");
+  assert.equal(untracked.pageViewsStartedAt, null);
+  assert.equal(untracked.totalPageViews, 0);
+  tables.site_daily_events.push({ event_name: "page_view", event_date: "2026-09-01", event_count: 5 });
+  const beforeStart = await repository.getArticleAnalytics("2026-08");
+  assert.equal(beforeStart.pageViewsStartedAt, "2026-09-01");
+  assert.equal(beforeStart.totalPageViews, 0);
+  const measuredZero = await repository.getArticleAnalytics("2026-10");
+  assert.equal(measuredZero.pageViewsStartedAt, "2026-09-01");
+  assert.equal(measuredZero.totalPageViews, 0);
+  assert.equal(measuredZero.averagePageViews, 0);
 });
