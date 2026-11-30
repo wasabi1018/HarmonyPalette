@@ -5,12 +5,15 @@ import type { SiteAnalyticsEvent } from "@/lib/articles/types";
 import { parseHotelEvents } from "@/lib/hotels/events";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { limitedBody } from "@/lib/travel/admin-request";
+import { shouldRecordDailyUniqueVisitor } from "@/lib/analytics/unique-visitor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const SITE_EVENTS = new Set<SiteAnalyticsEvent>([
   "page_view",
+  "home_page_view",
+  "crowd_forecast_page_view",
   "home_view",
   "crowd_forecast_view",
   "plan_created",
@@ -35,6 +38,7 @@ export async function POST(request: Request) {
   if (typeof eventName !== "string" || !SITE_EVENTS.has(eventName as SiteAnalyticsEvent)) {
     return NextResponse.json({ error: "集計対象が正しくありません。" }, { status: 400 });
   }
+  if (!shouldRecordDailyUniqueVisitor()) return new NextResponse(null, { status: 204 });
 
   try {
     return await incrementSiteAnalyticsEvent(eventName as SiteAnalyticsEvent)

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AdSenseAutoAds } from "@/components/adsense-auto-ads";
-import { DailyUniqueVisitorTracker } from "@/components/daily-unique-visitor-tracker";
+import { UniqueVisitorTracker } from "@/components/unique-visitor-tracker";
 import { PageViewTracker } from "@/components/page-view-tracker";
 import { SiteShell } from "@/components/site-shell";
 import { HotelTelemetry } from "@/components/hotels/telemetry";
@@ -15,9 +15,9 @@ export default function PublicSiteLayout({
   return (
     <>
       <HotelTelemetry active={analyticsEnabled} />
-      <DailyUniqueVisitorTracker enabled={analyticsEnabled} />
-      <PageViewTracker enabled={analyticsEnabled} />
       <Suspense fallback={null}>
+        <UniqueVisitorTracker enabled={analyticsEnabled} />
+        <PageViewTracker enabled={analyticsEnabled} />
         <AdSenseAutoAds
           account={GOOGLE_ADSENSE_ACCOUNT}
           enabled={process.env.NODE_ENV === "production"}

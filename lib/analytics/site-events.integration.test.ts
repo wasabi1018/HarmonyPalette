@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 
 const db = new PGlite();
+const originalNodeEnv = process.env.NODE_ENV;
+const originalVercelEnv = process.env.VERCEL_ENV;
 let configured = true;
 mock.module("server-only", { defaultExport: {} });
 mock.module(pathToFileURL(resolve(__dirname, "../supabase/server.ts")), {
@@ -25,6 +27,7 @@ mock.module(pathToFileURL(resolve(__dirname, "../supabase/server.ts")), {
 
 let route: typeof import("@/app/api/analytics/event/route");
 before(async () => {
+  Object.assign(process.env, { NODE_ENV: "production", VERCEL_ENV: "production" });
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to anon, authenticated, service_role;");
   for (const file of [
     "202608030001_site_analytics.sql",
@@ -39,7 +42,11 @@ before(async () => {
   await db.exec("set role service_role");
   route = await import("@/app/api/analytics/event/route");
 });
-after(async () => { await db.close(); });
+after(async () => {
+  await db.close();
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV; else Object.assign(process.env, { NODE_ENV: originalNodeEnv });
+  if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+});
 
 function request(eventName: unknown, origin = "https://local.test") {
   return new Request("https://local.test/api/analytics/event", {

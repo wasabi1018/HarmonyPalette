@@ -1,35 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useAnalyticsPageKey } from "@/lib/analytics/page-key";
 
 export function ArticleViewTracker({ slug }: { slug: string }) {
+  const pageKey = useAnalyticsPageKey();
+  const lastDisplay = useRef("");
   useEffect(() => {
-    const key = `harmony-palette:article-view:${slug}`;
-    try {
-      if (window.sessionStorage.getItem(key)) return;
-      window.sessionStorage.setItem(key, "pending");
-    } catch {
-      // Tracking still works when session storage is unavailable.
-    }
-
-    void fetch(`/api/articles/${encodeURIComponent(slug)}/view`, {
+    const display = `${slug}:${pageKey}`;
+    if (!pageKey || lastDisplay.current === display) return;
+    lastDisplay.current = display;
+    void fetch(`/api/articles/${encodeURIComponent(slug)}/view?counting=2`, {
       method: "POST",
       keepalive: true,
-    }).then((response) => {
-      if (!response.ok) throw new Error("view tracking failed");
-      try {
-        window.sessionStorage.setItem(key, "recorded");
-      } catch {
-        // The aggregate does not depend on browser storage.
-      }
-    }).catch(() => {
-      try {
-        window.sessionStorage.removeItem(key);
-      } catch {
-        // No retry state is available.
-      }
-    });
-  }, [slug]);
+    }).catch(() => undefined);
+  }, [slug, pageKey]);
 
   return null;
 }

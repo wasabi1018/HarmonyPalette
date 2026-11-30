@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 let pathname = "/";
+let search = "";
 let ref: { current: string | null } = { current: null };
 const events: string[] = [];
 mock.module("react", {
@@ -12,13 +13,13 @@ mock.module("react", {
     useEffect: (effect: () => void) => { effect(); effect(); }, // StrictMode effect replay.
   },
 });
-mock.module("next/navigation", { namedExports: { usePathname: () => pathname } });
+mock.module("next/navigation", { namedExports: { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(search) } });
 mock.module(pathToFileURL(resolve("lib/site-analytics.ts")), {
   namedExports: { recordSiteAnalyticsEvent: async (name: string) => { events.push(name); } },
 });
 let PageViewTracker: typeof import("./page-view-tracker").PageViewTracker;
 before(async () => { ({ PageViewTracker } = await import("./page-view-tracker")); });
-beforeEach(() => { pathname = "/"; ref = { current: null }; events.length = 0; });
+beforeEach(() => { pathname = "/"; search = ""; ref = { current: null }; events.length = 0; });
 
 test("initial display counts once even if the effect is replayed or the page rerenders", () => {
   PageViewTracker({ enabled: true });
@@ -46,4 +47,14 @@ test("disabled tracking and an unavailable route do not count", () => {
   pathname = "/";
   PageViewTracker({ enabled: true });
   assert.deepEqual(events, ["page_view"]);
+});
+
+test("query navigation and returning to the previous query each count as a new display", () => {
+  pathname = "/articles";
+  PageViewTracker({ enabled: true });
+  search = "page=2";
+  PageViewTracker({ enabled: true });
+  search = "";
+  PageViewTracker({ enabled: true });
+  assert.equal(events.length, 3);
 });

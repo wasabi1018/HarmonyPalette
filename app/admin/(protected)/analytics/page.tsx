@@ -6,7 +6,7 @@ import { getAnalyticsPeriod, type ArticleAnalyticsPeriod } from "@/lib/articles/
 
 export const metadata: Metadata = {
   title: "サイト分析",
-  description: "月間PV、日次UU、TOPページ・混雑予想ページ訪問、マイプラン利用、記事閲覧の推移と累計を確認します。",
+  description: "月間PV、期間内のユニーク訪問者、ページ表示回数、マイプランの利用回数を確認します。",
 };
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,12 @@ export const dynamic = "force-dynamic";
 function emptyAnalytics(period: ArticleAnalyticsPeriod): ArticleAnalyticsData {
   return {
     ...period,
+    standardStartedAt: null,
+    periodUniqueVisitors: null,
+    legacy: {
+      period: { uniqueVisitors: 0, views: 0, homeVisits: 0, crowdForecastVisits: 0 },
+      cumulative: { uniqueVisitors: 0, views: 0, homeVisits: 0, crowdForecastVisits: 0 },
+    },
     cumulative: {
       pageViews: 0,
       uniqueVisitors: 0,

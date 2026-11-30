@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { HomeSections } from "@/components/home-sections";
 import { SiteEventTracker } from "@/components/site-event-tracker";
 import { defaultInstagramPostUrls } from "@/data/instagram-posts";
@@ -61,5 +62,5 @@ export default async function HomePage() {
     latestArticles = [];
   }
   const [initialScheduleData, initialCharacterData, initialOperatingDayData] = await initialDataPromise;
-  return <><SiteEventTracker eventName="home_view" sessionKey="home-view" /><HomeSections latestArticles={latestArticles} instagramPostUrls={instagramPostUrls} guideCards={guideCards} initialScheduleData={initialScheduleData} initialCharacterData={initialCharacterData} initialOperatingDayData={initialOperatingDayData} rakutenPr={rakutenPr} rakutenBanner={rakutenBanner} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} /></>;
+  return <><Suspense fallback={null}><SiteEventTracker eventName="home_page_view" sessionKey="home-view" /></Suspense><HomeSections latestArticles={latestArticles} instagramPostUrls={instagramPostUrls} guideCards={guideCards} initialScheduleData={initialScheduleData} initialCharacterData={initialCharacterData} initialOperatingDayData={initialOperatingDayData} rakutenPr={rakutenPr} rakutenBanner={rakutenBanner} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} /></>;
 }

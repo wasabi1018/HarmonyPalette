@@ -45,20 +45,20 @@ const METRICS: Record<MetricKey, {
     selectedClass: "bg-[#248a85] ring-[#248a85]/25",
   },
   views: {
-    label: "記事閲覧",
-    shortLabel: "記事閲覧",
+    label: "記事表示回数",
+    shortLabel: "記事表示",
     barClass: "bg-pink/75 group-hover:bg-pink",
     selectedClass: "bg-pink ring-pink/25",
   },
   homeVisits: {
-    label: "TOPページ訪問",
-    shortLabel: "TOP訪問",
+    label: "TOPページ表示回数",
+    shortLabel: "TOP表示",
     barClass: "bg-[#75a7d8]/80 group-hover:bg-[#5687bd]",
     selectedClass: "bg-[#5687bd] ring-[#5687bd]/25",
   },
   crowdForecastVisits: {
-    label: "混雑予想ページ訪問",
-    shortLabel: "混雑予想",
+    label: "混雑予想ページ表示回数",
+    shortLabel: "混雑予想表示",
     barClass: "bg-[#62b5bf]/80 group-hover:bg-[#368995]",
     selectedClass: "bg-[#368995] ring-[#368995]/25",
   },
@@ -105,7 +105,7 @@ function metricValue(point: ArticleAnalyticsPoint, metric: MetricKey) {
 }
 
 function average(total: number, days: number) {
-  return Math.round((total / days) * 10) / 10;
+  return days ? Math.round((total / days) * 10) / 10 : 0;
 }
 
 export function ArticleAnalyticsDashboard({
@@ -128,29 +128,39 @@ export function ArticleAnalyticsDashboard({
     : "";
   const hasPageViews = Boolean(data.pageViewsStartedAt && data.pageViewsStartedAt <= data.endDate);
   const pageViewRecorded = (date: string) => Boolean(data.pageViewsStartedAt && date >= data.pageViewsStartedAt);
+  const standardRecorded = (date: string) => Boolean(data.standardStartedAt && date >= data.standardStartedAt);
+  const hasStandard = standardRecorded(data.endDate);
+  const standardDays = data.daily.filter((point) => standardRecorded(point.date)).length;
+  const metricRecorded = (date: string) => metric === "pageViews" ? pageViewRecorded(date)
+    : ["uniqueVisitors", "views", "homeVisits", "crowdForecastVisits"].includes(metric) ? standardRecorded(date) : true;
   const pageViewCoverage = !data.pageViewsStartedAt
     ? "PVはまだ記録されていません。計測開始後に表示されます。"
     : `PVの記録開始日：${formatLongDate(data.pageViewsStartedAt)}。開始前のPVは含まれません。`;
 
   const downloadCsv = () => {
     const rows = [
-      ["日付", "PV（ページ表示数）", "日次ユニークブラウザ数", "記事閲覧数", "TOPページ訪問数", "混雑予想ページ訪問数", "マイプラン作成数", "画像保存数", "共有数"],
+      ["日付", "PV（ページ表示数）", "日次UU（ブラウザ数）", "記事表示回数", "TOPページ表示回数", "混雑予想ページ表示回数", "プラン作成回数", "画像保存操作回数", "共有完了回数"],
       ...data.daily.map((point) => [
         point.date,
         pageViewRecorded(point.date) ? String(point.pageViews) : "未計測",
-        String(point.uniqueVisitors),
-        String(point.views),
-        String(point.homeVisits),
-        String(point.crowdForecastVisits),
+        standardRecorded(point.date) ? String(point.uniqueVisitors) : "未計測",
+        standardRecorded(point.date) ? String(point.views) : "未計測",
+        standardRecorded(point.date) ? String(point.homeVisits) : "未計測",
+        standardRecorded(point.date) ? String(point.crowdForecastVisits) : "未計測",
         String(point.planCreations),
         String(point.planImageSaves),
         String(point.planShares),
       ]),
       [],
-      ["集計期間", "PV（ページ表示数）", "日次ユニークブラウザ数（延べ）", "記事閲覧数", "TOPページ訪問数", "混雑予想ページ訪問数", "マイプラン作成数", "画像保存数", "共有数"],
-      [`${periodLabel}合計（${data.startDate}〜${data.endDate}）`, hasPageViews ? String(data.totalPageViews) : "未計測", String(data.totalDailyUniqueVisitors), String(data.totalViews), String(data.homeVisits), String(data.crowdForecastVisits), String(data.planCreations), String(data.planImageSaves), String(data.planShares)],
-      ["累計（計測開始から）", data.pageViewsStartedAt ? String(data.cumulative.pageViews) : "未計測", String(data.cumulative.uniqueVisitors), String(data.cumulative.views), String(data.cumulative.homeVisits), String(data.cumulative.crowdForecastVisits), String(data.cumulative.planCreations), String(data.cumulative.planImageSaves), String(data.cumulative.planShares)],
+      ["集計期間", "PV（ページ表示数）", "期間内UU（重複除外）", "記事表示回数", "TOPページ表示回数", "混雑予想ページ表示回数", "プラン作成回数", "画像保存操作回数", "共有完了回数"],
+      [`${periodLabel}合計（${data.startDate}〜${data.endDate}）`, hasPageViews ? String(data.totalPageViews) : "未計測", data.periodUniqueVisitors === null ? "未計測" : String(data.periodUniqueVisitors), hasStandard ? String(data.totalViews) : "未計測", hasStandard ? String(data.homeVisits) : "未計測", hasStandard ? String(data.crowdForecastVisits) : "未計測", String(data.planCreations), String(data.planImageSaves), String(data.planShares)],
+      ["累計（計測開始から）", data.pageViewsStartedAt ? String(data.cumulative.pageViews) : "未計測", data.standardStartedAt ? String(data.cumulative.uniqueVisitors) : "未計測", data.standardStartedAt ? String(data.cumulative.views) : "未計測", data.standardStartedAt ? String(data.cumulative.homeVisits) : "未計測", data.standardStartedAt ? String(data.cumulative.crowdForecastVisits) : "未計測", String(data.cumulative.planCreations), String(data.cumulative.planImageSaves), String(data.cumulative.planShares)],
       ["PVの記録開始日", data.pageViewsStartedAt ?? "未計測"],
+      ["期間内UU・ページ別表示回数の新方式開始日", data.standardStartedAt ?? "未計測"],
+      [],
+      ["旧方式（参考値）", "日次UUの延べ数", "記事閲覧（同じタブ・同じ記事1回）", "TOP訪問（同じタブ1日1回）", "混雑予想訪問（同じタブ1日1回）"],
+      ["期間合計", ...Object.values(data.legacy.period).map(String)],
+      ["旧方式の累計", ...Object.values(data.legacy.cumulative).map(String)],
       [],
       ["人気記事", "スラッグ", "期間内閲覧数", "累計閲覧数"],
       ...data.topArticles.map((article) => [article.title, article.slug, String(article.views), String(article.cumulativeViews)]),
@@ -178,39 +188,39 @@ export function ArticleAnalyticsDashboard({
       tone: "text-[#8264a6] bg-[#f4effa]",
     },
     {
-      label: `${periodLabel}のユニーク訪問`,
-      value: data.totalDailyUniqueVisitors,
-      cumulative: data.cumulative.uniqueVisitors,
-      detail: `${todayDetail(data.todayUniqueVisitors)}1日平均 ${data.averageDailyUniqueVisitors.toLocaleString("ja-JP")}件 ・ 最大 ${data.peakDailyUniqueVisitors.toLocaleString("ja-JP")}件`,
+      label: `${periodLabel}のユニーク訪問者数（UU）`,
+      value: data.periodUniqueVisitors,
+      cumulative: data.standardStartedAt ? data.cumulative.uniqueVisitors : null,
+      detail: hasStandard ? `${todayDetail(data.todayUniqueVisitors)}日次UU平均 ${data.averageDailyUniqueVisitors.toLocaleString("ja-JP")} ・ 最大 ${data.peakDailyUniqueVisitors.toLocaleString("ja-JP")}` : "この期間のUUは新方式で未計測です",
       icon: UsersRound,
       tone: "text-[#248a85] bg-[#eaf8f7]",
     },
     {
-      label: `${periodLabel}の記事閲覧`,
-      value: data.totalViews,
-      cumulative: data.cumulative.views,
-      detail: `${todayDetail(data.todayViews)}1日平均 ${data.averageViews.toLocaleString("ja-JP")}件`,
+      label: `${periodLabel}の記事表示回数`,
+      value: hasStandard ? data.totalViews : null,
+      cumulative: data.standardStartedAt ? data.cumulative.views : null,
+      detail: hasStandard ? `${todayDetail(data.todayViews)}1日平均 ${data.averageViews.toLocaleString("ja-JP")}回` : "新方式は未計測です",
       icon: Eye,
       tone: "text-pink bg-pink/10",
     },
     {
-      label: `${periodLabel}のTOP訪問`,
-      value: data.homeVisits,
-      cumulative: data.cumulative.homeVisits,
-      detail: `${todayDetail(data.todayHomeVisits)}1日平均 ${average(data.homeVisits, data.rangeDays).toLocaleString("ja-JP")}件`,
+      label: `${periodLabel}のTOPページ表示回数`,
+      value: hasStandard ? data.homeVisits : null,
+      cumulative: data.standardStartedAt ? data.cumulative.homeVisits : null,
+      detail: hasStandard ? `${todayDetail(data.todayHomeVisits)}1日平均 ${average(data.homeVisits, standardDays).toLocaleString("ja-JP")}回` : "新方式は未計測です",
       icon: Home,
       tone: "text-[#5687bd] bg-[#eef5fc]",
     },
     {
-      label: `${periodLabel}の混雑予想訪問`,
-      value: data.crowdForecastVisits,
-      cumulative: data.cumulative.crowdForecastVisits,
-      detail: `${todayDetail(data.todayCrowdForecastVisits)}1日平均 ${average(data.crowdForecastVisits, data.rangeDays).toLocaleString("ja-JP")}件`,
+      label: `${periodLabel}の混雑予想ページ表示回数`,
+      value: hasStandard ? data.crowdForecastVisits : null,
+      cumulative: data.standardStartedAt ? data.cumulative.crowdForecastVisits : null,
+      detail: hasStandard ? `${todayDetail(data.todayCrowdForecastVisits)}1日平均 ${average(data.crowdForecastVisits, standardDays).toLocaleString("ja-JP")}回` : "新方式は未計測です",
       icon: CalendarDays,
       tone: "text-[#368995] bg-[#edf8fa]",
     },
     {
-      label: `${periodLabel}のマイプラン作成`,
+      label: `${periodLabel}のプラン作成回数`,
       value: data.planCreations,
       cumulative: data.cumulative.planCreations,
       detail: `${todayDetail(data.todayPlanCreations)}1日平均 ${average(data.planCreations, data.rangeDays).toLocaleString("ja-JP")}件`,
@@ -218,7 +228,7 @@ export function ArticleAnalyticsDashboard({
       tone: "text-[#4d987a] bg-mint/10",
     },
     {
-      label: `${periodLabel}の画像保存`,
+      label: `${periodLabel}の画像保存操作回数`,
       value: data.planImageSaves,
       cumulative: data.cumulative.planImageSaves,
       detail: `${todayDetail(data.todayPlanImageSaves)}1日平均 ${average(data.planImageSaves, data.rangeDays).toLocaleString("ja-JP")}件`,
@@ -226,7 +236,7 @@ export function ArticleAnalyticsDashboard({
       tone: "text-[#bd7f3f] bg-[#fff5e9]",
     },
     {
-      label: `${periodLabel}の共有`,
+      label: `${periodLabel}の共有完了回数`,
       value: data.planShares,
       cumulative: data.cumulative.planShares,
       detail: `${todayDetail(data.todayPlanShares)}1日平均 ${average(data.planShares, data.rangeDays).toLocaleString("ja-JP")}件`,
@@ -306,6 +316,11 @@ export function ArticleAnalyticsDashboard({
       {data.month === data.today.slice(0, 7) && (
         <p className="mt-1 text-[10px] font-bold text-ink/45">当月は今日までのデータを集計し、1日平均も今日までの日数で計算します。</p>
       )}
+      {data.standardStartedAt && (
+        <p className="mt-3 rounded-xl border border-pink/15 bg-pink/[0.04] px-4 py-3 text-[11px] font-bold leading-6 text-ink/60">
+          UU・ページ別表示回数は{formatLongDate(data.standardStartedAt)}から新方式で計測しています。開始前の値は「旧方式の参考値」に保存しています。
+        </p>
+      )}
       <p className="mt-3 text-[10px] font-bold leading-5 text-ink/45">
         累計は各項目の計測開始から今日までの合計です。集計期間を切り替えても変わりません。
       </p>
@@ -333,15 +348,14 @@ export function ArticleAnalyticsDashboard({
         ))}
       </div>
       <p className="mt-3 text-[9px] font-bold leading-5 text-ink/35">
-        PVは公開ページが表示された回数です。同じ人が3ページを見れば3PVになり、再読み込みも数えます。管理画面と、検索条件だけの変更は含めません。
+        PV・ページ別表示回数は表示ごとに加算し、再読み込みや再訪問、URLの検索条件が変わる移動も数えます。管理画面は含めません。
         <br />
         {pageViewCoverage}
         <br />
-        UUは同じブラウザを日本時間の同じ日に1回として数えます。別端末・別ブラウザ・保存データの削除後は別の訪問として集計されます。
-        期間合計・累計は日次UUを足した延べ数です。同じブラウザが別の日に訪問した場合は、それぞれ1回として数えます。
+        UUは選択期間内の同じブラウザを1回として数えます。別端末・別ブラウザ・識別子の期限切れや削除後は別の訪問者になります。
+        日別グラフは日次UUです。同じブラウザが別の日にも訪問するため、日別を足した値は期間内UUと一致しません。
         <br />
-        TOP訪問・混雑予想訪問は各ページにつき同じタブ内の同じ日に1回、マイプラン作成は最初の予定追加時に1回として集計します。
-        画像保存は保存開始時、共有は端末の共有操作が完了した時に数えます。
+        プラン作成は空のプランに最初の予定を追加したとき、画像保存は保存操作の開始時、共有は端末の共有操作の完了時に数えます。
       </p>
 
       <section className="mt-5 rounded-2xl border border-ink/[0.07] bg-white p-5 shadow-soft">
@@ -377,7 +391,7 @@ export function ArticleAnalyticsDashboard({
             <>
               <span className="text-[10px] font-black text-ink/50">{formatLongDate(selectedPoint.date)}</span>
               <strong className="text-[12px] font-black text-ink">
-                {metricConfig.label} {metric === "pageViews" && !pageViewRecorded(selectedPoint.date)
+                {metricConfig.label} {!metricRecorded(selectedPoint.date)
                   ? "未計測"
                   : `${metricValue(selectedPoint, metric).toLocaleString("ja-JP")}件`}
               </strong>
@@ -389,7 +403,7 @@ export function ArticleAnalyticsDashboard({
 
         <div className="mt-4 flex items-center justify-between gap-3">
           <span className="text-[9px] font-black text-ink/35">{metricConfig.label}</span>
-          <span className="text-[9px] font-black text-ink/30">{metric === "pageViews" && !hasPageViews ? "未計測" : `最大 ${maxValue.toLocaleString("ja-JP")}件`}</span>
+          <span className="text-[9px] font-black text-ink/30">{!metricRecorded(data.endDate) ? "未計測" : `最大 ${maxValue.toLocaleString("ja-JP")}件`}</span>
         </div>
         <div className="mt-3 overflow-x-auto pb-2">
           <div
@@ -399,7 +413,7 @@ export function ArticleAnalyticsDashboard({
             {data.daily.map((point, index) => {
               const value = metricValue(point, metric);
               const selected = point.date === selectedDate;
-              const untracked = metric === "pageViews" && !pageViewRecorded(point.date);
+              const untracked = !metricRecorded(point.date);
               return (
                 <div key={point.date} className="flex h-full min-w-[14px] flex-1 flex-col items-center justify-end">
                   <button
@@ -432,7 +446,7 @@ export function ArticleAnalyticsDashboard({
       <section className="mt-5 overflow-hidden rounded-2xl border border-ink/[0.07] bg-white shadow-soft">
         <div className="border-b border-ink/[0.07] px-5 py-4">
           <h2 className="text-[14px] font-black text-ink">人気記事</h2>
-          <p className="mt-1 text-[9px] font-bold text-ink/35">選択期間内の閲覧数順</p>
+          <p className="mt-1 text-[9px] font-bold text-ink/35">新方式の選択期間内の記事表示回数順</p>
         </div>
         {data.topArticles.length > 0 ? data.topArticles.map((article, index) => (
           <div key={article.id} className="flex items-center gap-3 border-b border-ink/[0.06] px-5 py-4 last:border-0">
@@ -457,10 +471,20 @@ export function ArticleAnalyticsDashboard({
         )) : (
           <div className="px-5 py-14 text-center">
             <Eye size={26} className="mx-auto text-pink/30" />
-            <p className="mt-3 text-[11px] font-black text-ink/40">この期間の記事閲覧データはまだありません</p>
+            <p className="mt-3 text-[11px] font-black text-ink/40">この期間の新方式の記事表示データはまだありません</p>
           </div>
         )}
       </section>
+      <details className="mt-5 rounded-2xl border border-ink/[0.07] bg-white p-5 text-[11px] font-bold leading-6 text-ink/60">
+        <summary className="cursor-pointer font-black text-ink">旧方式の参考値</summary>
+        <p className="mt-3">変更前のデータは保存しています。日次UUの延べ数やタブ単位の訪問数を、新方式のUU・表示回数に混ぜていません。</p>
+        <dl className="mt-3 grid grid-cols-2 gap-2">
+          <dt>日次UUの延べ数</dt><dd>{data.legacy.period.uniqueVisitors.toLocaleString("ja-JP")}</dd>
+          <dt>記事閲覧（タブ内1回）</dt><dd>{data.legacy.period.views.toLocaleString("ja-JP")}</dd>
+          <dt>TOP訪問（タブ内1日1回）</dt><dd>{data.legacy.period.homeVisits.toLocaleString("ja-JP")}</dd>
+          <dt>混雑予想訪問（タブ内1日1回）</dt><dd>{data.legacy.period.crowdForecastVisits.toLocaleString("ja-JP")}</dd>
+        </dl>
+      </details>
     </div>
   );
 }

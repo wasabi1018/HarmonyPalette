@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { CrowdForecastCalendar } from "@/components/crowd-forecast/calendar";
 import { SiteEventTracker } from "@/components/site-event-tracker";
 import { HotelGuideCta } from "@/components/hotels/hotel-guide-cta";
@@ -14,7 +15,7 @@ export default async function CrowdForecastPage() {
   const forecast = await readPublicForecast();
   return (
     <>
-      <SiteEventTracker eventName="crowd_forecast_view" sessionKey="crowd-forecast-view" />
+      <Suspense fallback={null}><SiteEventTracker eventName="crowd_forecast_page_view" sessionKey="crowd-forecast-view" /></Suspense>
       <CrowdForecastCalendar forecast={forecast} />
       <HotelGuideCta source="crowd" />
     </>

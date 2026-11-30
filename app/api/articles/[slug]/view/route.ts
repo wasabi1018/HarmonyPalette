@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/analytics/request";
-import { incrementArticleView } from "@/lib/articles/analytics-repository";
+import { incrementArticleView, incrementArticlePageView } from "@/lib/articles/analytics-repository";
+import { shouldRecordDailyUniqueVisitor } from "@/lib/analytics/unique-visitor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,8 +19,10 @@ export async function POST(
   if (!isSameOriginRequest(request)) {
     return NextResponse.json({ error: "許可されていないリクエストです。" }, { status: 403 });
   }
+  if (!shouldRecordDailyUniqueVisitor()) return new NextResponse(null, { status: 204 });
+  const increment = new URL(request.url).searchParams.get("counting") === "2" ? incrementArticlePageView : incrementArticleView;
   try {
-    return await incrementArticleView(slug)
+    return await increment(slug)
       ? new NextResponse(null, { status: 204 })
       : NextResponse.json({ error: "記事が見つかりません。" }, { status: 404 });
   } catch {

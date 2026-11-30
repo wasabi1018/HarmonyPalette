@@ -9,7 +9,25 @@ const tables: Record<string, Row[]> = {};
 const pages: { table: string; offset: number; order: string[] }[] = [];
 let configured = true;
 let failedTable = "";
+let standardStartedAt: string | null = "2026-07-01";
 const client = {
+  async rpc(name: string, args: { from_date: string; to_date: string }) {
+    assert.equal(name, "get_site_unique_visitors");
+    if (failedTable === "visitors") return { data: null, error: { message: "visitor read failed" } };
+    const records = tables.site_visitor_days ?? tables.site_daily_events.filter((row) => row.event_name === "unique_visitor")
+      .flatMap((row) => Array.from({ length: Number(row.event_count) }, (_, index) => ({ visit_date: row.event_date, visitor_hash: `visitor-${index}` })));
+    const history = records.filter((row) => String(row.visit_date) <= "2026-10-14");
+    const range = history.filter((row) => String(row.visit_date) >= args.from_date && String(row.visit_date) <= args.to_date);
+    const daily = new Map<string, Set<string>>();
+    for (const row of range) {
+      const date = String(row.visit_date);
+      if (!daily.has(date)) daily.set(date, new Set());
+      daily.get(date)!.add(String(row.visitor_hash));
+    }
+    return { data: { started_at: standardStartedAt, period_unique_visitors: new Set(range.map((row) => row.visitor_hash)).size,
+      cumulative_unique_visitors: new Set(history.map((row) => row.visitor_hash)).size,
+      daily: [...daily].map(([date, ids]) => ({ date, count: ids.size })) }, error: null };
+  },
   from(table: string) {
     let upperDate = "";
     let dateColumn = "";
@@ -64,6 +82,8 @@ beforeEach((context) => {
   if ("mock" in context) context.mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-13T15:30:00Z") });
   configured = true;
   failedTable = "";
+  standardStartedAt = "2026-07-01";
+  delete tables.site_visitor_days;
   pages.length = 0;
   tables.articles = [
     { id: "a", title: "記事A", slug: "a", cover_image_url: "", deleted_at: null },
@@ -71,15 +91,15 @@ beforeEach((context) => {
     { id: "deleted", title: "削除済み", slug: "deleted", deleted_at: "2026-10-10" },
   ];
   tables.article_daily_views = [
-    { article_id: "a", view_date: "2026-07-01", view_count: 100 },
-    { article_id: "a", view_date: "2026-10-07", view_count: 20 },
-    { article_id: "a", view_date: "2026-10-08", view_count: 3 },
-    { article_id: "a", view_date: "2026-10-14", view_count: 4 },
-    { article_id: "b", view_date: "2026-10-14", view_count: 10 },
-    { article_id: "deleted", view_date: "2026-10-14", view_count: 2 },
-    { article_id: "a", view_date: "2026-10-15", view_count: 999 },
+    { article_id: "a", view_date: "2026-07-01", page_view_count: 100 },
+    { article_id: "a", view_date: "2026-10-07", page_view_count: 20 },
+    { article_id: "a", view_date: "2026-10-08", page_view_count: 3 },
+    { article_id: "a", view_date: "2026-10-14", page_view_count: 4 },
+    { article_id: "b", view_date: "2026-10-14", page_view_count: 10 },
+    { article_id: "deleted", view_date: "2026-10-14", page_view_count: 2 },
+    { article_id: "a", view_date: "2026-10-15", page_view_count: 999 },
   ];
-  tables.site_daily_events = ["unique_visitor", "home_view", "crowd_forecast_view", "plan_created", "plan_image_saved", "plan_shared"]
+  tables.site_daily_events = ["unique_visitor", "home_page_view", "crowd_forecast_page_view", "plan_created", "plan_image_saved", "plan_shared"]
     .flatMap((event_name) => [
       { event_name, event_date: "2026-07-01", event_count: 100 },
       { event_name, event_date: "2026-10-07", event_count: 20 },
@@ -95,7 +115,7 @@ test("all seven cumulative totals stay unchanged across periods while daily tota
     const eventTotal = days === 7 ? 7 : 27;
     assert.deepEqual(data.cumulative, {
       pageViews: 0,
-      uniqueVisitors: 127, views: 139, homeVisits: 127, crowdForecastVisits: 127,
+      uniqueVisitors: 100, views: 139, homeVisits: 127, crowdForecastVisits: 127,
       planCreations: 127, planImageSaves: 127, planShares: 127,
     });
     assert.equal(data.daily.length, days);
@@ -126,10 +146,10 @@ test("all seven cumulative totals stay unchanged across periods while daily tota
 
 test("cumulative totals include history beyond 90 days and every page beyond the 1000-row API limit", async () => {
   tables.article_daily_views = Array.from({ length: 1005 }, (_, index) => ({
-    article_id: `historical-${index}`, view_date: "2026-07-01", view_count: 2,
+    article_id: `historical-${index}`, view_date: "2026-07-01", page_view_count: 2,
   }));
   tables.site_daily_events = Array.from({ length: 1005 }, (_, index) => ({
-    event_name: "home_view", event_date: new Date(Date.UTC(2020, 0, index + 1)).toISOString().slice(0, 10), event_count: 3,
+    event_name: "home_page_view", event_date: new Date(Date.UTC(2020, 0, index + 1)).toISOString().slice(0, 10), event_count: 3,
   }));
   const data = await repository.getArticleAnalytics(7);
   assert.equal(data.cumulative.views, 2010);
@@ -153,16 +173,16 @@ test("empty data returns zero cumulative totals and invalid periods fall back to
 });
 
 test("crowd forecast visits stay separate from TOP visits and return zero before tracking starts", async () => {
-  tables.site_daily_events = tables.site_daily_events.filter((row) => row.event_name !== "crowd_forecast_view");
+  tables.site_daily_events = tables.site_daily_events.filter((row) => row.event_name !== "crowd_forecast_page_view");
   const beforeTracking = await repository.getArticleAnalytics(7);
   assert.equal(beforeTracking.crowdForecastVisits, 0);
   assert.equal(beforeTracking.todayCrowdForecastVisits, 0);
   assert.equal(beforeTracking.cumulative.crowdForecastVisits, 0);
   assert.ok(beforeTracking.daily.every((point) => point.crowdForecastVisits === 0));
   tables.site_daily_events.push(
-    { event_name: "crowd_forecast_view", event_date: "2026-07-01", event_count: 50 },
-    { event_name: "crowd_forecast_view", event_date: "2026-10-08", event_count: 8 },
-    { event_name: "crowd_forecast_view", event_date: "2026-10-14", event_count: 9 },
+    { event_name: "crowd_forecast_page_view", event_date: "2026-07-01", event_count: 50 },
+    { event_name: "crowd_forecast_page_view", event_date: "2026-10-08", event_count: 8 },
+    { event_name: "crowd_forecast_page_view", event_date: "2026-10-14", event_count: 9 },
   );
   const data = await repository.getArticleAnalytics(7);
   assert.equal(data.crowdForecastVisits, 17);
@@ -182,12 +202,12 @@ test("failed cumulative reads surface an error rather than silently displaying i
 
 test("a past month includes its boundaries and excludes other months from all metrics and rankings", async () => {
   tables.article_daily_views.push(
-    { article_id: "a", view_date: "2026-08-31", view_count: 90 },
-    { article_id: "a", view_date: "2026-09-01", view_count: 2 },
-    { article_id: "b", view_date: "2026-09-30", view_count: 5 },
-    { article_id: "a", view_date: "2026-10-01", view_count: 80 },
+    { article_id: "a", view_date: "2026-08-31", page_view_count: 90 },
+    { article_id: "a", view_date: "2026-09-01", page_view_count: 2 },
+    { article_id: "b", view_date: "2026-09-30", page_view_count: 5 },
+    { article_id: "a", view_date: "2026-10-01", page_view_count: 80 },
   );
-  for (const event_name of ["unique_visitor", "home_view", "crowd_forecast_view", "plan_created", "plan_image_saved", "plan_shared"]) {
+  for (const event_name of ["unique_visitor", "home_page_view", "crowd_forecast_page_view", "plan_created", "plan_image_saved", "plan_shared"]) {
     tables.site_daily_events.push(
       { event_name, event_date: "2026-08-31", event_count: 90 },
       { event_name, event_date: "2026-09-01", event_count: 2 },
@@ -293,4 +313,39 @@ test("PV before tracking is distinguishable from a measured period with zero vie
   assert.equal(measuredZero.pageViewsStartedAt, "2026-09-01");
   assert.equal(measuredZero.totalPageViews, 0);
   assert.equal(measuredZero.averagePageViews, 0);
+});
+
+test("period UU deduplicates the same browser across days while daily UU remains daily", async () => {
+  tables.site_visitor_days = [
+    { visit_date: "2026-10-08", visitor_hash: "a" },
+    { visit_date: "2026-10-14", visitor_hash: "a" },
+    { visit_date: "2026-10-14", visitor_hash: "b" },
+  ];
+  const data = await repository.getArticleAnalytics("2026-10");
+  assert.equal(data.periodUniqueVisitors, 2);
+  assert.equal(data.totalDailyUniqueVisitors, 3);
+  assert.equal(data.todayUniqueVisitors, 2);
+  assert.equal(data.cumulative.uniqueVisitors, 2);
+});
+
+test("legacy values stay available as reference without inflating standard counts", async () => {
+  tables.site_visitor_days = [];
+  tables.article_daily_views = [{ article_id: "a", view_date: "2026-10-14", view_count: 90, page_view_count: 3 }];
+  tables.site_daily_events = [
+    { event_name: "unique_visitor", event_date: "2026-10-14", event_count: 50 },
+    { event_name: "home_view", event_date: "2026-10-14", event_count: 80 },
+    { event_name: "home_page_view", event_date: "2026-10-14", event_count: 7 },
+    { event_name: "crowd_forecast_view", event_date: "2026-10-14", event_count: 60 },
+    { event_name: "crowd_forecast_page_view", event_date: "2026-10-14", event_count: 4 },
+  ];
+  const data = await repository.getArticleAnalytics(7);
+  assert.equal(data.periodUniqueVisitors, 0);
+  assert.equal(data.totalViews, 3);
+  assert.equal(data.homeVisits, 7);
+  assert.equal(data.crowdForecastVisits, 4);
+  assert.deepEqual(data.legacy.period, { uniqueVisitors: 50, views: 90, homeVisits: 80, crowdForecastVisits: 60 });
+  standardStartedAt = "2026-10-14";
+  assert.equal((await repository.getArticleAnalytics("2026-09")).periodUniqueVisitors, null);
+  failedTable = "visitors";
+  await assert.rejects(() => repository.getArticleAnalytics(7), /visitor read failed/);
 });

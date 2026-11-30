@@ -22,6 +22,10 @@ export function hashDailyVisitorToken(visitorToken: string, visitDate: string) {
     .digest("hex");
 }
 
+export function hashVisitorToken(visitorToken: string) {
+  return createHash("sha256").update(`harmony-palette:visitor:v2:${visitorToken}`, "utf8").digest("hex");
+}
+
 export function shouldRecordDailyUniqueVisitor() {
   return process.env.NODE_ENV === "production"
     && (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production");

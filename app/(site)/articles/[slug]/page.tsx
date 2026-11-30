@@ -1,5 +1,6 @@
 import { HotelGuideCta } from "@/components/hotels/hotel-guide-cta";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -196,7 +197,7 @@ export default async function ArticleDetailPage({
 
   return (
     <>
-      <ArticleViewTracker slug={article.slug} />
+      <Suspense fallback={null}><ArticleViewTracker slug={article.slug} /></Suspense>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

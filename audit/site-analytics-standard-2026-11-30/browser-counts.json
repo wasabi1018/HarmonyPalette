@@ -1,0 +1,63 @@
+﻿{
+    "events":  [
+                   {
+                       "event_name":  "crowd_forecast_page_view",
+                       "event_count":  1
+                   },
+                   {
+                       "event_name":  "home_page_view",
+                       "event_count":  8
+                   },
+                   {
+                       "event_name":  "home_page_view",
+                       "event_count":  2
+                   },
+                   {
+                       "event_name":  "home_view",
+                       "event_count":  42
+                   },
+                   {
+                       "event_name":  "page_view",
+                       "event_count":  20
+                   },
+                   {
+                       "event_name":  "page_view",
+                       "event_count":  7
+                   },
+                   {
+                       "event_name":  "unique_visitor",
+                       "event_count":  15
+                   }
+               ],
+    "articles":  [
+                     {
+                         "view_count":  36,
+                         "page_view_count":  7
+                     },
+                     {
+                         "view_count":  0,
+                         "page_view_count":  4
+                     }
+                 ],
+    "uu":  {
+               "stats":  {
+                             "daily":  [
+                                           {
+                                               "date":  "2026-11-01",
+                                               "count":  1
+                                           },
+                                           {
+                                               "date":  "2026-11-02",
+                                               "count":  2
+                                           },
+                                           {
+                                               "date":  "2026-11-30",
+                                               "count":  1
+                                           }
+                                       ],
+                             "started_at":  "2026-11-01",
+                             "period_unique_visitors":  3,
+                             "cumulative_unique_visitors":  3
+                         }
+           }
+}

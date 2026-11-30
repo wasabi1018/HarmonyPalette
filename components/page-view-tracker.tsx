@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useAnalyticsPageKey } from "@/lib/analytics/page-key";
 import { recordSiteAnalyticsEvent } from "@/lib/site-analytics";
 
 export function PageViewTracker({ enabled }: { enabled: boolean }) {
-  const pathname = usePathname();
+  const pageKey = useAnalyticsPageKey();
   const lastPath = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!enabled || !pathname || lastPath.current === pathname) return;
+    if (!enabled || !pageKey || lastPath.current === pageKey) return;
     // Count initial displays and route changes, including returning to a page.
     // The ref only suppresses repeated effects for the current display.
-    lastPath.current = pathname;
+    lastPath.current = pageKey;
     void recordSiteAnalyticsEvent("page_view").catch(() => undefined);
-  }, [enabled, pathname]);
+  }, [enabled, pageKey]);
 
   return null;
 }

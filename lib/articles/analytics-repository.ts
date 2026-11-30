@@ -35,6 +35,14 @@ export async function incrementSiteAnalyticsEvent(eventName: SiteAnalyticsEvent)
   return data === true;
 }
 
+export async function incrementArticlePageView(slug: string) {
+  const client = getSupabaseAdminClient();
+  if (!client) throw new Error("閲覧数の集計が設定されていません。");
+  const { data, error } = await client.rpc("increment_article_page_view", { article_slug: slug });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 export async function recordDailyUniqueVisitor(visitDate: string, visitorHash: string) {
   const client = getSupabaseAdminClient();
   if (!client) throw new Error("アクセス数の集計が設定されていません。");
@@ -53,7 +61,7 @@ async function listViewRows(today: string) {
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await client
       .from("article_daily_views")
-      .select("article_id,view_date,view_count")
+      .select("article_id,view_date,view_count,page_view_count")
       .lte("view_date", today)
       .order("view_date", { ascending: true })
       .order("article_id", { ascending: true })
@@ -63,6 +71,14 @@ async function listViewRows(today: string) {
     if ((data?.length || 0) < 1000) break;
   }
   return rows;
+}
+
+export async function recordUniqueVisitor(visitDate: string, visitorHash: string) {
+  const client = getSupabaseAdminClient();
+  if (!client) throw new Error("アクセス数の集計が設定されていません。");
+  const { data, error } = await client.rpc("record_site_visitor", { visit_date_arg: visitDate, visitor_hash_arg: visitorHash });
+  if (error) throw new Error(error.message);
+  return data === true;
 }
 
 async function listSiteEventRows(today: string) {
@@ -86,18 +102,26 @@ async function listSiteEventRows(today: string) {
 
 export async function getArticleAnalytics(selection: number | string): Promise<ArticleAnalyticsData> {
   const period = getAnalyticsPeriod(selection);
-  const { rangeDays: days, startDate, endDate, today } = period;
+  const { startDate, endDate, today } = period;
   const client = getSupabaseAdminClient();
   if (!client) throw new Error("Supabaseのサーバー用秘密鍵が設定されていません。");
-  const [{ data: articles, error: articlesError }, views, siteEvents] = await Promise.all([
+  const [{ data: articles, error: articlesError }, views, siteEvents, { data: visitorData, error: visitorsError }] = await Promise.all([
     client
       .from("articles")
       .select("id,title,slug,cover_image_url")
       .is("deleted_at", null),
     listViewRows(today),
     listSiteEventRows(today),
+    client.rpc("get_site_unique_visitors", { from_date: startDate, to_date: endDate }),
   ]);
   if (articlesError) throw new Error(articlesError.message);
+  if (visitorsError) throw new Error(visitorsError.message);
+  const visitors = (visitorData ?? {}) as Row;
+  const standardStartedAt = asText(visitors.started_at) || null;
+  const legacy = {
+    period: { uniqueVisitors: 0, views: 0, homeVisits: 0, crowdForecastVisits: 0 },
+    cumulative: { uniqueVisitors: 0, views: 0, homeVisits: 0, crowdForecastVisits: 0 },
+  };
 
   const articleMap = new Map<string, ArticleAnalyticsItem>(
     (articles ?? []).map((article) => {
@@ -115,7 +139,7 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
   );
   const cumulative: ArticleAnalyticsTotals = {
     pageViews: 0,
-    uniqueVisitors: 0,
+    uniqueVisitors: Number(visitors.cumulative_unique_visitors || 0),
     views: 0,
     homeVisits: 0,
     crowdForecastVisits: 0,
@@ -127,7 +151,7 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
   const pageViewTotals = new Map<string, number>();
   let pageViewsStartedAt: string | null = null;
   let totalPageViews = 0;
-  const uniqueVisitorTotals = new Map<string, number>();
+  const uniqueVisitorTotals = new Map<string, number>((Array.isArray(visitors.daily) ? visitors.daily : []).map((point: Row) => [asText(point.date), Number(point.count || 0)]));
   const homeVisitTotals = new Map<string, number>();
   const crowdForecastVisitTotals = new Map<string, number>();
   const planCreationTotals = new Map<string, number>();
@@ -147,12 +171,15 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
   let todayPlanShares = 0;
 
   views.forEach((row) => {
-    const count = Number(row.view_count || 0);
+    const count = Number(row.page_view_count || 0);
+    const oldCount = Number(row.view_count || 0);
     const date = asText(row.view_date);
     const article = articleMap.get(asText(row.article_id));
     cumulative.views += count;
     if (article) article.cumulativeViews += count;
+    legacy.cumulative.views += oldCount;
     if (date < startDate || date > endDate) return;
+    legacy.period.views += oldCount;
     if (article) article.views += count;
     dateTotals.set(date, (dateTotals.get(date) || 0) + count);
     totalViews += count;
@@ -167,26 +194,25 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
       cumulative.pageViews += count;
       if (!pageViewsStartedAt || date < pageViewsStartedAt) pageViewsStartedAt = date;
     }
-    if (eventName === "unique_visitor") cumulative.uniqueVisitors += count;
-    if (eventName === "home_view") cumulative.homeVisits += count;
-    if (eventName === "crowd_forecast_view") cumulative.crowdForecastVisits += count;
+    const legacyKey = eventName === "unique_visitor" ? "uniqueVisitors" : eventName === "home_view" ? "homeVisits" : eventName === "crowd_forecast_view" ? "crowdForecastVisits" : null;
+    if (legacyKey) legacy.cumulative[legacyKey] += count;
+    if (eventName === "home_page_view") cumulative.homeVisits += count;
+    if (eventName === "crowd_forecast_page_view") cumulative.crowdForecastVisits += count;
     if (eventName === "plan_created") cumulative.planCreations += count;
     if (eventName === "plan_image_saved") cumulative.planImageSaves += count;
     if (eventName === "plan_shared") cumulative.planShares += count;
     if (date < startDate || date > endDate) return;
+    if (legacyKey) legacy.period[legacyKey] += count;
     if (eventName === "page_view") {
       pageViewTotals.set(date, (pageViewTotals.get(date) || 0) + count);
       totalPageViews += count;
     }
-    if (eventName === "unique_visitor") {
-      uniqueVisitorTotals.set(date, (uniqueVisitorTotals.get(date) || 0) + count);
-    }
-    if (eventName === "home_view") {
+    if (eventName === "home_page_view") {
       homeVisitTotals.set(date, (homeVisitTotals.get(date) || 0) + count);
       homeVisits += count;
       if (date === today) todayHomeVisits += count;
     }
-    if (eventName === "crowd_forecast_view") {
+    if (eventName === "crowd_forecast_page_view") {
       crowdForecastVisitTotals.set(date, (crowdForecastVisitTotals.get(date) || 0) + count);
       crowdForecastVisits += count;
       if (date === today) todayCrowdForecastVisits += count;
@@ -232,21 +258,25 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
   const pageViewDays = daily.filter((point) => (
     pageViewsStartedAt !== null && point.date >= pageViewsStartedAt
   )).length;
+  const standardDays = daily.filter((point) => standardStartedAt !== null && point.date >= standardStartedAt).length;
 
   return {
     ...period,
     cumulative,
+    standardStartedAt,
+    periodUniqueVisitors: standardStartedAt && endDate >= standardStartedAt ? Number(visitors.period_unique_visitors || 0) : null,
+    legacy,
     totalPageViews,
     todayPageViews: pageViewTotals.get(today) || 0,
     averagePageViews: pageViewDays ? Math.round((totalPageViews / pageViewDays) * 10) / 10 : 0,
     pageViewsStartedAt,
     totalDailyUniqueVisitors,
     todayUniqueVisitors: uniqueVisitorTotals.get(today) || 0,
-    averageDailyUniqueVisitors: Math.round((totalDailyUniqueVisitors / days) * 10) / 10,
+    averageDailyUniqueVisitors: standardDays ? Math.round((totalDailyUniqueVisitors / standardDays) * 10) / 10 : 0,
     peakDailyUniqueVisitors: Math.max(...daily.map((point) => point.uniqueVisitors), 0),
     totalViews,
     todayViews,
-    averageViews: Math.round((totalViews / days) * 10) / 10,
+    averageViews: standardDays ? Math.round((totalViews / standardDays) * 10) / 10 : 0,
     homeVisits,
     todayHomeVisits,
     crowdForecastVisits,

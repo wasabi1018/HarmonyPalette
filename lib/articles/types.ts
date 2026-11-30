@@ -57,6 +57,8 @@ export type ArticleAnalyticsTotals = Omit<ArticleAnalyticsPoint, "date">;
 
 export type SiteAnalyticsEvent =
   | "page_view"
+  | "home_page_view"
+  | "crowd_forecast_page_view"
   | "home_view"
   | "crowd_forecast_view"
   | "plan_created"
@@ -74,6 +76,12 @@ export type ArticleAnalyticsItem = {
 
 export type ArticleAnalyticsData = ArticleAnalyticsPeriod & {
   cumulative: ArticleAnalyticsTotals;
+  standardStartedAt: string | null;
+  periodUniqueVisitors: number | null;
+  legacy: {
+    period: Pick<ArticleAnalyticsTotals, "uniqueVisitors" | "views" | "homeVisits" | "crowdForecastVisits">;
+    cumulative: Pick<ArticleAnalyticsTotals, "uniqueVisitors" | "views" | "homeVisits" | "crowdForecastVisits">;
+  };
   totalPageViews: number;
   todayPageViews: number;
   averagePageViews: number;

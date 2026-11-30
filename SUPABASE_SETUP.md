@@ -28,6 +28,7 @@ Open the Supabase SQL Editor for the project and run:
 - `supabase/migrations/20260929061751_daily_unique_visitors.sql`
 - `supabase/migrations/20261019005948_site_analytics_crowd_forecast.sql`
 - `supabase/migrations/20261130044219_site_page_views.sql`
+- `supabase/migrations/20261130114504_standard_site_analytics.sql`
 
 This creates the import history, source documents, schedule versions, character
 relations, attraction operation data, article and tag tables, public read
@@ -46,13 +47,26 @@ The crowd-forecast analytics migration adds crowd forecast page visits to the
 allowed events while preserving existing totals and daily unique visitors.
 The page-views migration adds the independent `page_view` event for public page
 displays. Apply it before deploying the PV tracker. Reloads and navigation to a
-different pathname count again; admin pages and query-only filter changes do not.
+different pathname or query string count again; admin pages do not.
 Only daily totals are stored, without URLs or individual browsing histories.
 PV history begins with the first recorded display; older visit/article counts
 cannot be converted to whole-site PV and are shown as unmeasured.
 The daily unique-visitors migration adds same-day browser deduplication. It
 stores only date-scoped SHA-256 hashes for the current and previous Japan-time
 day, while preserving only aggregate daily counts for older dates.
+The standard-analytics migration adds period-wide unique browsers using
+`site_visitor_days` and a server-side SHA-256 hash of a random, site-only ID.
+The browser ID expires after one year. Daily UU are not summed into period UU;
+the selected period and cumulative UU each count distinct hashes. IP addresses,
+user-agent data and individual URLs are not stored. The new tables and RPCs are
+restricted to `service_role`, with RLS enabled and no public read policies.
+Article displays use the new `article_daily_views.page_view_count`; TOP and
+crowd forecast displays use `home_page_view` and `crowd_forecast_page_view`.
+Each display, reload and revisit counts again. Existing `view_count`, daily UU,
+`home_view` and `crowd_forecast_view` totals remain separate legacy references.
+Apply this migration before deploying the standard trackers. The start date in
+`site_analytics_settings` marks unmeasured history; old counts cannot be converted
+into standard PV or period UU. Development and Vercel previews do not record.
 The park operating-days migration adds reviewable and publishable opening,
 closing, and closed-day data sourced from the official calendar.
 The search migration adds Japanese-friendly partial matching indexes and a
@@ -122,7 +136,7 @@ After applying the articles migration, sign in and open `/admin/articles`.
 - Open `/admin/media` to upload reusable images and maintain alternative text.
   Images referenced by a current article or revision cannot be deleted.
 - Open `/admin/analytics` to select a calendar month or compare 7, 30, or 90 days of whole-site PV, TOP and crowd forecast page visits,
-  daily unique browsers, newly created My Plans, plan image saves, plan shares,
+  period-wide unique browsers, newly created My Plans, image-save operations, completed shares,
   and article traffic, review popular articles, and export the aggregate data
   as CSV.
 - Readers can combine text search and tag filters on `/articles`, move through
