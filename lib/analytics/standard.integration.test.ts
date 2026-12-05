@@ -57,7 +57,7 @@ beforeEach(async () => {
 });
 after(async () => {
   await db.close();
-  if (originalEnv.node === undefined) delete process.env.NODE_ENV; else Object.assign(process.env,{NODE_ENV:originalEnv.node});
+  if (originalEnv.node === undefined) Reflect.deleteProperty(process.env, "NODE_ENV"); else Object.assign(process.env,{NODE_ENV:originalEnv.node});
   if (originalEnv.vercel === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV=originalEnv.vercel;
 });
 function request(path: string, body: unknown, origin = "https://local.test") {

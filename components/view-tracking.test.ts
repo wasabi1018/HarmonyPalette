@@ -15,6 +15,7 @@ before(async () => {
   ({ ArticleViewTracker } = await import("./article-view-tracker"));
 });
 beforeEach((context) => {
+  assert.ok("mock" in context);
   pageKey = "/";ref = { current: "" };calls.length = 0;
   context.mock.method(globalThis, "fetch", async (input: string) => { calls.push(input);return new Response(null,{status:204}); });
 });

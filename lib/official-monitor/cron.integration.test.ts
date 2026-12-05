@@ -38,7 +38,7 @@ test("official monitor Cron gates HTTP in Postgres without changing other jobs o
       select cron.schedule('harmony-palette-crowd-forecast','0 10 * * *','weather unchanged');
     `);
     const operation = await readFile(new URL("../../supabase/operations/ensure-official-monitor-cron.sql", import.meta.url), "utf8");
-    const beforeJobs = (await db.query("select * from cron.job order by jobid")).rows;
+    const beforeJobs = (await db.query<{ jobid: number }>("select * from cron.job order by jobid")).rows;
     const beforeSettings = (await db.query("select * from public.official_monitor_settings")).rows;
     await db.exec(operation);
     await db.exec(operation);
