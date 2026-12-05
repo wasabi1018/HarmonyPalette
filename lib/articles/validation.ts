@@ -2,6 +2,7 @@ import { parseArticleTravel } from "@/lib/travel/spots";
 import "server-only";
 
 import sanitizeHtml from "sanitize-html";
+import { withArticleCoverCredit } from "@/lib/articles/image-credit";
 import { parseGuideAssignment } from "@/lib/guides/model";
 import type {
   ArticleDestination,
@@ -67,14 +68,23 @@ export function sanitizeArticleHtml(value: string) {
       "div",
       "figure",
       "figcaption",
+      "table",
+      "tbody",
+      "thead",
+      "tr",
+      "th",
+      "td",
     ],
     allowedAttributes: {
       a: ["href", "target", "rel"],
       img: ["src", "alt", "title"],
-      span: ["style"],
-      div: ["data-article-layout", "data-article-layout-column"],
-      figure: ["data-article-image"],
+      span: ["style", { name: "data-article-text-size", values: ["large", "note"] }, { name: "data-article-image-credit", values: ["below", "overlay"] }],
+      div: ["data-article-layout", "data-article-layout-column", "data-article-image-frame", { name: "tabindex", values: ["0"] }, { name: "role", values: ["region"] }, { name: "aria-label", values: ["記事内の表"] }],
+      figure: ["data-article-image", "data-article-standalone-image"],
+      th: ["colspan", "rowspan"],
+      td: ["colspan", "rowspan"],
     },
+    allowedClasses: { div: ["tableWrapper"] },
     allowedStyles: {
       span: {
         color: [
@@ -89,6 +99,10 @@ export function sanitizeArticleHtml(value: string) {
     },
     allowProtocolRelative: false,
     transformTags: {
+      div: (tagName, attribs) => {
+        if (!attribs.class?.split(/\s+/).includes("tableWrapper")) return { tagName, attribs };
+        return { tagName, attribs: { ...attribs, tabindex: "0", role: "region", "aria-label": "記事内の表" } };
+      },
       a: sanitizeHtml.simpleTransform("a", {
         target: "_blank",
         rel: "noopener noreferrer",
@@ -175,7 +189,7 @@ export function parseArticleInput(value: unknown): ArticleInput {
     excerpt,
     seoTitle,
     seoDescription,
-    contentJson: rawContentJson as Record<string, unknown>,
+    contentJson: withArticleCoverCredit(rawContentJson as Record<string, unknown>, coverImageUrl ? (rawContentJson as Record<string, unknown>).coverImageCredit : null),
     contentHtml,
     coverImageUrl,
     status: status as ArticleStatus,

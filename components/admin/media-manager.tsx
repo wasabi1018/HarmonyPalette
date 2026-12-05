@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { ArticleMedia } from "@/lib/articles/types";
+import { articleImageCreditMaxLength } from "@/lib/articles/image-credit";
 
 function formatBytes(value: number) {
   if (value < 1024) return `${value} B`;
@@ -29,6 +30,7 @@ export function MediaManager({
   const [altDrafts, setAltDrafts] = useState<Record<string, string>>(() => (
     Object.fromEntries(initialMedia.map((item) => [item.id, item.altText]))
   ));
+  const [creditDrafts, setCreditDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState("");
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
@@ -38,7 +40,7 @@ export function MediaManager({
     const normalized = query.trim().toLocaleLowerCase("ja");
     if (!normalized) return media;
     return media.filter((item) => (
-      `${item.fileName} ${item.altText}`.toLocaleLowerCase("ja").includes(normalized)
+      `${item.fileName} ${item.altText} ${item.creditText}`.toLocaleLowerCase("ja").includes(normalized)
     ));
   }, [media, query]);
 
@@ -62,21 +64,25 @@ export function MediaManager({
     }
   };
 
-  const saveAlt = async (item: ArticleMedia) => {
+  const saveDetails = async (item: ArticleMedia) => {
     setBusyId(item.id);
     setMessage("");
     try {
+      const creditText = creditDrafts[item.id];
       const response = await fetch(`/api/admin/media/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ altText: altDrafts[item.id] || "" }),
+        body: JSON.stringify({ altText: altDrafts[item.id] || "", creditText: creditText === item.creditText ? undefined : creditText }),
       });
       const data = await response.json() as { media?: ArticleMedia; error?: string };
-      if (!response.ok || !data.media) throw new Error(data.error || "代替テキストを保存できませんでした。");
-      setMedia((items) => items.map((current) => current.id === item.id ? data.media as ArticleMedia : current));
-      setMessage("代替テキストを保存しました。");
+      if (!response.ok || !data.media) throw new Error(data.error || "画像情報を保存できませんでした。");
+      const updated = data.media;
+      setMedia((items) => items.map((current) => current.id === item.id ? updated : current));
+      setAltDrafts((drafts) => ({ ...drafts, [item.id]: updated.altText }));
+      setCreditDrafts((drafts) => ({ ...drafts, [item.id]: updated.creditText }));
+      setMessage("画像情報を保存しました。");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "代替テキストを保存できませんでした。");
+      setMessage(error instanceof Error ? error.message : "画像情報を保存できませんでした。");
     } finally {
       setBusyId("");
     }
@@ -145,7 +151,7 @@ export function MediaManager({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="ファイル名・代替テキストを検索"
+          placeholder="ファイル名・代替テキスト・提供元を検索"
           className="min-h-11 w-full rounded-xl border border-ink/10 bg-white pl-10 pr-3 text-[11px] font-bold text-ink outline-none focus:border-pink"
         />
       </label>
@@ -166,10 +172,22 @@ export function MediaManager({
                   <textarea
                     value={altDrafts[item.id] || ""}
                     maxLength={300}
+                    disabled={busyId === item.id}
                     rows={3}
                     onChange={(event) => setAltDrafts((drafts) => ({ ...drafts, [item.id]: event.target.value }))}
                     placeholder="画像の内容を簡潔に説明"
                     className="mt-2 w-full resize-y rounded-xl border border-ink/10 px-3 py-2.5 text-[10px] font-bold leading-5 text-ink outline-none focus:border-pink"
+                  />
+                </label>
+                <label className="mt-3 block text-[10px] font-bold text-ink/65">
+                  コピーライト・提供元
+                  <input
+                    value={creditDrafts[item.id] ?? item.creditText}
+                    maxLength={articleImageCreditMaxLength}
+                    disabled={busyId === item.id}
+                    onChange={(event) => setCreditDrafts((drafts) => ({ ...drafts, [item.id]: event.target.value }))}
+                    placeholder="© 権利者名、写真提供：○○"
+                    className="mt-1 min-h-10 w-full rounded-lg border border-ink/15 bg-white px-2 text-xs font-normal"
                   />
                 </label>
                 <div className="mt-3 flex justify-between gap-2">
@@ -184,8 +202,8 @@ export function MediaManager({
                   </button>
                   <button
                     type="button"
-                    onClick={() => void saveAlt(item)}
-                    disabled={Boolean(busyId) || (altDrafts[item.id] || "") === item.altText}
+                    onClick={() => void saveDetails(item)}
+                    disabled={Boolean(busyId) || ((altDrafts[item.id] || "") === item.altText && (creditDrafts[item.id] ?? item.creditText) === item.creditText)}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-pink px-3 text-[9px] font-black text-white disabled:opacity-40"
                   >
                     {busyId === item.id ? <LoaderCircle size={13} className="animate-spin" /> : <Save size={13} />}

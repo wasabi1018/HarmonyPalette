@@ -141,6 +141,7 @@ export async function createArticleBackup() {
       "width",
       "height",
       "alt_text",
+      "credit_text",
       "created_at",
       "updated_at",
     ])),

@@ -4,13 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Color } from "@tiptap/extension-color";
-import { Image as TiptapImage } from "@tiptap/extension-image";
 import { Link as TiptapLink } from "@tiptap/extension-link";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { TableKit } from "@tiptap/extension-table";
 import {
   Bold,
   BookOpen,
@@ -33,6 +33,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Table2,
   Trash2,
   Ticket,
   Underline as UnderlineIcon,
@@ -51,6 +52,11 @@ import type {
   ArticleTag,
 } from "@/lib/articles/types";
 import { ArticlePreview } from "@/components/admin/article-preview";
+import { ArticleBodyImage } from "@/components/admin/article-body-image";
+import { ArticleImageCreditFields } from "@/components/admin/article-image-credit-fields";
+import { ArticleImageFrame } from "@/components/article-image-frame";
+import { emptyArticleImageCredit, normalizeArticleImageCredit, withArticleCoverCredit } from "@/lib/articles/image-credit";
+import { ArticleTextSize } from "@/lib/articles/text-size";
 import { createArticleLayoutExtensions } from "@/components/admin/article-layout";
 import { articleLayouts, createArticleLayoutContent, type ApplyLayoutImage } from "@/lib/articles/layout";
 import { GuideArticleFields, type GuideFieldValue } from "@/components/admin/guide-article-fields";
@@ -303,6 +309,7 @@ export function ArticleEditor({
   const [seoTitle, setSeoTitle] = useState(initialContent?.seoTitle || "");
   const [seoDescription, setSeoDescription] = useState(initialContent?.seoDescription || "");
   const [coverImageUrl, setCoverImageUrl] = useState(initialContent?.coverImageUrl || "");
+  const [coverImageCredit, setCoverImageCredit] = useState(() => normalizeArticleImageCredit(initialContent?.contentJson.coverImageCredit));
   const [status, setStatus] = useState<ArticleStatus>(initialDraft ? "draft" : initialArticle?.status || "draft");
   const [destination, setDestination] = useState<ArticleDestination>(
     initialArticle?.destination || "articles",
@@ -323,6 +330,7 @@ export function ArticleEditor({
   const [linkOpen, setLinkOpen] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [uploading, setUploading] = useState<"cover" | "body" | "">("");
   const [mediaItems, setMediaItems] = useState(initialMedia);
@@ -335,6 +343,7 @@ export function ArticleEditor({
   const colorAnchorRef = useRef<HTMLDivElement>(null);
   const linkAnchorRef = useRef<HTMLDivElement>(null);
   const layoutAnchorRef = useRef<HTMLDivElement>(null);
+  const tableAnchorRef = useRef<HTMLDivElement>(null);
   const layoutImageTargetRef = useRef<ApplyLayoutImage | null>(null);
   const changeVersionRef = useRef(0);
 
@@ -348,6 +357,8 @@ export function ArticleEditor({
       }),
       Underline,
       TextStyle,
+      ArticleTextSize,
+      TableKit.configure({ table: { renderWrapper: true } }),
       Color,
       TiptapLink.configure({
         openOnClick: false,
@@ -355,7 +366,7 @@ export function ArticleEditor({
         defaultProtocol: "https",
         protocols: ["http", "https", "mailto"],
       }),
-      TiptapImage.configure({
+      ArticleBodyImage.configure({
         allowBase64: demoMode,
         HTMLAttributes: { class: "article-body-image" },
       }),
@@ -387,6 +398,14 @@ export function ArticleEditor({
     },
   });
 
+  const toolbarState = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      textSize: current?.getAttributes("articleTextSize").size ?? "standard",
+      inTable: current?.isActive("table") ?? false,
+    }),
+  });
+
   const selectedTags = useMemo(
     () => availableTags.filter((tag) => selectedTagIds.includes(tag.id)),
     [availableTags, selectedTagIds],
@@ -402,7 +421,7 @@ export function ArticleEditor({
     const query = mediaQuery.trim().toLocaleLowerCase("ja");
     if (!query) return mediaItems;
     return mediaItems.filter((item) => (
-      `${item.fileName} ${item.altText}`.toLocaleLowerCase("ja").includes(query)
+      `${item.fileName} ${item.altText} ${item.creditText}`.toLocaleLowerCase("ja").includes(query)
     ));
   }, [mediaItems, mediaQuery]);
   const contentHtml = editor?.getHTML() || initialContent?.contentHtml || "<p></p>";
@@ -552,8 +571,9 @@ export function ArticleEditor({
 
       if (placement === "cover") {
         setCoverImageUrl(url);
+        setCoverImageCredit(emptyArticleImageCredit);
       } else if (apply) {
-        apply({ src: url, alt: altText });
+        apply({ src: url, alt: altText, credit: null });
       } else {
         editor?.chain().focus().setImage({ src: url, alt: altText }).run();
       }
@@ -571,15 +591,18 @@ export function ArticleEditor({
   };
 
   const selectMedia = (item: ArticleMedia) => {
+    const credit = normalizeArticleImageCredit({ text: item.creditText });
     if (mediaPicker === "cover") {
       setCoverImageUrl(item.publicUrl);
+      if (item.publicUrl !== coverImageUrl) setCoverImageCredit(credit);
     } else if (mediaPicker === "body") {
       const image = {
         src: item.publicUrl,
         alt: item.altText || item.fileName,
+        credit: credit.text ? credit : null,
       };
       if (layoutImageTargetRef.current) layoutImageTargetRef.current(image);
-      else editor?.chain().focus().setImage(image).run();
+      else editor?.chain().focus().insertContent({ type: "image", attrs: image }).run();
     }
     layoutImageTargetRef.current = null;
     setMediaPicker("");
@@ -640,7 +663,7 @@ export function ArticleEditor({
       excerpt: excerpt.trim(),
       seoTitle: seoTitle.trim(),
       seoDescription: seoDescription.trim(),
-      contentJson: editor.getJSON(),
+      contentJson: withArticleCoverCredit(editor.getJSON(), coverImageUrl ? coverImageCredit : null),
       contentHtml: editor.getHTML(),
       coverImageUrl,
       status: nextStatus,
@@ -845,6 +868,7 @@ export function ArticleEditor({
                     type="button"
                     onClick={() => {
                       setCoverImageUrl("");
+                      setCoverImageCredit(emptyArticleImageCredit);
                       markDirty();
                     }}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[10px] font-black text-ink/40 hover:text-red-500"
@@ -866,8 +890,10 @@ export function ArticleEditor({
               />
               {coverImageUrl ? (
                 <div className="relative mt-2 overflow-hidden rounded-2xl border border-pink/10 bg-[#fffafd]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={coverImageUrl} alt="" className="aspect-video w-full object-cover" />
+                  <ArticleImageFrame credit={coverImageCredit}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={coverImageUrl} alt="" className="aspect-video w-full object-cover" />
+                  </ArticleImageFrame>
                   <button
                     type="button"
                     onClick={() => coverInputRef.current?.click()}
@@ -902,6 +928,7 @@ export function ArticleEditor({
                 <Images size={14} aria-hidden="true" />
                 メディアライブラリから選択
               </button>
+              {coverImageUrl && <ArticleImageCreditFields value={coverImageCredit} onChange={(value) => { setCoverImageCredit(value); markDirty(); }} />}
             </section>
 
             <section id="quality-content" className="mt-6 scroll-mt-28">
@@ -936,6 +963,22 @@ export function ArticleEditor({
                     <option value="h3">見出し3</option>
                     <option value="h4">見出し4</option>
                   </select>
+                  <select
+                    aria-label="文字サイズ"
+                    value={toolbarState?.textSize ?? "standard"}
+                    disabled={!editor}
+                    onChange={(event) => {
+                      const size = event.target.value;
+                      const chain = editor?.chain().focus();
+                      if (size === "standard") chain?.unsetMark("articleTextSize").run();
+                      else chain?.setMark("articleTextSize", { size }).run();
+                    }}
+                    className="h-9 shrink-0 rounded-lg border border-ink/10 bg-white px-2 text-[10px] font-black text-ink/65"
+                  >
+                    <option value="standard">標準サイズ</option>
+                    <option value="large">大きめ</option>
+                    <option value="note">補足</option>
+                  </select>
                   <span className="mx-1 h-5 w-px shrink-0 bg-ink/10" />
                   <ToolbarButton label="太字" active={editor?.isActive("bold")} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
                     <Bold size={16} />
@@ -954,6 +997,7 @@ export function ArticleEditor({
                       onClick={() => {
                         setLinkOpen(false);
                         setLayoutOpen(false);
+                        setTableOpen(false);
                         setColorOpen((value) => !value);
                       }}
                     >
@@ -1021,6 +1065,7 @@ export function ArticleEditor({
                       onClick={() => {
                         setColorOpen(false);
                         setLayoutOpen(false);
+                        setTableOpen(false);
                         setLinkUrl(editor?.getAttributes("link").href || "https://");
                         setLinkOpen((value) => !value);
                       }}
@@ -1083,6 +1128,7 @@ export function ArticleEditor({
                       if (!editor || editor.isActive("articleLayout")) return;
                       setColorOpen(false);
                       setLinkOpen(false);
+                      setTableOpen(false);
                       setLayoutOpen((value) => !value);
                     }}>
                       <Columns2 size={16} />
@@ -1102,6 +1148,31 @@ export function ArticleEditor({
                         {layout.label}
                       </button>)}
                       <p className="mt-2 text-[9px] leading-5 text-ink/45">スマホでは上から順に縦並びで表示します。</p>
+                    </ToolbarPopover>}
+                  </div>
+                  <div ref={tableAnchorRef} className="shrink-0">
+                    <ToolbarButton label="表の挿入・編集" active={toolbarState?.inTable} disabled={!editor} expanded={tableOpen} onClick={() => {
+                      setColorOpen(false);
+                      setLinkOpen(false);
+                      setLayoutOpen(false);
+                      setTableOpen((value) => !value);
+                    }}>
+                      <Table2 size={16} />
+                    </ToolbarButton>
+                    {tableOpen && editor && <ToolbarPopover anchorRef={tableAnchorRef} label="表の操作" width={240} onClose={() => setTableOpen(false)}>
+                      {(toolbarState?.inTable ? [
+                        { label: "下に行を追加", run: () => editor.chain().focus().addRowAfter().run() },
+                        { label: "右に列を追加", run: () => editor.chain().focus().addColumnAfter().run() },
+                        { label: "行を削除", run: () => editor.chain().focus().deleteRow().run(), disabled: !editor.can().deleteRow() },
+                        { label: "列を削除", run: () => editor.chain().focus().deleteColumn().run(), disabled: !editor.can().deleteColumn() },
+                        { label: "見出し行を切り替え", run: () => editor.chain().focus().toggleHeaderRow().run() },
+                        { label: "表を削除", run: () => editor.chain().focus().deleteTable().run() },
+                      ] : [
+                        { label: "2列の表を挿入", run: () => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run() },
+                        { label: "3列の表を挿入", run: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+                      ]).map(({ label, run, disabled }) => <button key={label} type="button" disabled={disabled} onClick={() => { run(); setTableOpen(false); }} className="flex min-h-10 w-full items-center rounded-lg px-2 text-left text-xs font-bold text-ink/75 hover:bg-pink/10 disabled:opacity-40">
+                        {label}
+                      </button>)}
                     </ToolbarPopover>}
                   </div>
                   <span className="mx-1 h-5 w-px shrink-0 bg-ink/10" />
@@ -1567,7 +1638,7 @@ export function ArticleEditor({
                   autoFocus
                   value={mediaQuery}
                   onChange={(event) => setMediaQuery(event.target.value)}
-                  placeholder="ファイル名・代替テキストを検索"
+                  placeholder="ファイル名・代替テキスト・提供元を検索"
                   className="min-h-11 w-full rounded-xl border border-ink/10 bg-white pl-10 pr-3 text-[11px] font-bold text-ink outline-none focus:border-pink"
                 />
               </label>
@@ -1589,6 +1660,7 @@ export function ArticleEditor({
                         <span className="mt-1 line-clamp-2 block text-[9px] font-bold leading-4 text-ink/40">
                           {item.altText || "代替テキスト未設定"}
                         </span>
+                        {item.creditText && <span className="mt-1 block break-words text-[9px] leading-4 text-ink/65">{item.creditText}</span>}
                       </span>
                     </button>
                   ))}
@@ -1615,6 +1687,7 @@ export function ArticleEditor({
             title={title}
             excerpt={excerpt}
             coverImageUrl={coverImageUrl}
+            coverImageCredit={coverImageCredit}
             contentHtml={contentHtml}
             tags={selectedTags}
             publishedAt={publishedAt}

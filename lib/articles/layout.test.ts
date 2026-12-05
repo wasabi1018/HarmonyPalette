@@ -15,7 +15,7 @@ let validation: typeof import("./validation");
 before(async () => { validation = await import("./validation"); });
 
 const schema = getSchema([StarterKit, Image, ArticleLayout, ArticleLayoutColumn, ArticleLayoutImage]);
-const photo = { type: "articleLayoutImage", attrs: { src: "https://example.test/photo.jpg", alt: "会場の入口", caption: "朝の会場" } };
+const photo = { type: "articleLayoutImage", attrs: { src: "https://example.test/photo.jpg", alt: "会場の入口", caption: "朝の会場", credit: { text: "© 写真提供元", placement: "overlay" } } };
 const paragraph = { type: "paragraph", content: [{ type: "text", text: "入口までの行き方を説明します。" }] };
 const figure = '<figure data-article-image=""><img src="https://example.test/photo.jpg" alt="会場の入口"><figcaption>朝の会場</figcaption></figure>';
 const html = `<div data-article-layout="image-left"><div data-article-layout-column="">${figure}</div><div data-article-layout-column=""><h2>会場への行き方</h2><p>入口までの行き方を説明します。</p></div></div>`;
@@ -46,6 +46,7 @@ test("左右入れ替えと解除で写真・説明文・キャプションを�
   unwrapped.check();
   assert.equal(unwrapped.firstChild?.textContent, "入口までの行き方を説明します。");
   assert.equal(unwrapped.lastChild?.attrs.caption, "朝の会場");
+  assert.deepEqual(unwrapped.lastChild?.attrs.credit, photo.attrs.credit);
 });
 
 test("写真2枚を入れ替えても2枚とそれぞれの説明を保持する", () => {
@@ -73,6 +74,28 @@ test("レイアウトを許可してもスクリプト・イベント・危険�
   const cleaned = validation.sanitizeArticleHtml(unsafe);
   assert.match(cleaned, /data-article-layout="image-left"/);
   assert.doesNotMatch(cleaned, /onclick|onerror|javascript:|<script|position:fixed/);
+});
+
+test("公開本文の表・文字サイズ・画像クレジットを保存する", () => {
+  const body = '<p><span data-article-text-size="large" style="font-size:500px;color:#345678">要点</span></p>'
+    + '<div class="tableWrapper unrelated" onclick="alert(1)"><table><tbody><tr><th>項目</th><th>料金</th></tr><tr><td colspan="2">当日確認</td></tr></tbody></table></div>'
+    + '<figure data-article-standalone-image=""><div data-article-image-frame=""><img src="/photo.jpg" alt="会場"><span data-article-image-credit="overlay">© 写真提供元</span></div></figure>';
+  const cleaned = validation.sanitizeArticleHtml(body);
+  assert.match(cleaned, /data-article-text-size="large"/);
+  assert.match(cleaned, /color:#345678/);
+  assert.match(cleaned, /class="tableWrapper"[^>]*tabindex="0"/);
+  assert.match(cleaned, /<th>項目<\/th>.*<td colspan="2">当日確認<\/td>/);
+  assert.match(cleaned, /data-article-image-credit="overlay">© 写真提供元/);
+  assert.doesNotMatch(cleaned, /onclick|font-size|unrelated/);
+  assert.doesNotMatch(validation.sanitizeArticleHtml('<span data-article-text-size="huge" data-article-image-credit="floating">test</span>'), /huge|floating/);
+});
+
+test("アイキャッチのクレジットは既存の本文JSONで保存し、画像を外すと削除する", () => {
+  const contentJson = { type: "doc", content: [paragraph], coverImageCredit: { text: " © 写真提供元 ", placement: "overlay" } };
+  const input = { title: "会場の紹介", slug: "venue-guide", status: "draft", contentJson, contentHtml: "<p>会場の紹介</p>" };
+  assert.deepEqual(validation.parseArticleInput({ ...input, coverImageUrl: "/cover.jpg" }).contentJson.coverImageCredit, { text: "© 写真提供元", placement: "overlay" });
+  assert.equal(validation.parseArticleInput(input).contentJson.coverImageCredit, undefined);
+  assert.deepEqual(validation.parseArticleInput({ ...input, contentJson: { type: "doc", content: [paragraph] } }).contentJson, { type: "doc", content: [paragraph] });
 });
 
 test("未設定の写真を品質チェックで見つけ、下書きのまま保存できる", () => {

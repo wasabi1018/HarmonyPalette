@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ArticleMedia } from "@/lib/articles/types";
+import { articleImageCreditMaxLength } from "@/lib/articles/image-credit";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -24,6 +25,7 @@ function mapMedia(row: Row): ArticleMedia {
     width: asNullableNumber(row.width),
     height: asNullableNumber(row.height),
     altText: asText(row.alt_text),
+    creditText: asText(row.credit_text),
     createdAt: asText(row.created_at),
     updatedAt: asText(row.updated_at),
   };
@@ -76,16 +78,23 @@ export async function createArticleMedia(input: {
   return mapMedia(data as Row);
 }
 
-export async function updateArticleMedia(id: string, altText: string) {
+export async function updateArticleMedia(id: string, altText: string, creditText?: string) {
   const normalized = altText.trim();
   if (normalized.length > 300) throw new Error("代替テキストは300文字以内で入力してください。");
+  const credit = creditText?.trim();
+  if (credit !== undefined && credit.length > articleImageCreditMaxLength) {
+    throw new Error(`コピーライト・提供元は${articleImageCreditMaxLength}文字以内で入力してください。`);
+  }
   const client = requireAdminClient();
   const { data, error } = await client
     .from("article_media")
-    .update({ alt_text: normalized })
+    .update({ alt_text: normalized, ...(credit !== undefined ? { credit_text: credit } : {}) })
     .eq("id", id)
     .select("*")
     .maybeSingle();
+  if (error?.code === "PGRST204" && credit !== undefined) {
+    throw new Error("メディアライブラリにクレジットを保存するには、画像クレジット用のデータベース更新が必要です。");
+  }
   if (error) throw new Error(error.message);
   return data ? mapMedia(data as Row) : null;
 }

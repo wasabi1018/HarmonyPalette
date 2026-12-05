@@ -165,6 +165,46 @@ textarea:focus-visible {
 }
 
 .article-prose [data-article-layout] { margin: 1.7em 0; }
+
+:is(.article-editor-content, .article-prose) span[data-article-text-size="large"] { font-size: 1.2em; }
+:is(.article-editor-content, .article-prose) span[data-article-text-size="note"] { font-size: max(13px, 0.9em); }
+
+:is(.article-editor-content, .article-prose) .tableWrapper {
+  margin: 1.35em 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
+:is(.article-editor-content, .article-prose) table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.6;
+}
+
+:is(.article-editor-content, .article-prose) :is(th, td) {
+  position: relative;
+  min-width: 5.5rem;
+  border: 1px solid #eadce3;
+  padding: 0.55em 0.65em;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+:is(.article-editor-content, .article-prose) th { background: #fcecf3; font-weight: 800; }
+:is(.article-editor-content, .article-prose) :is(th, td) > p { margin: 0; }
+:is(.article-editor-content, .article-prose) :is(th, td) > p + p { margin-top: 0.5em; }
+.article-editor-content .selectedCell::after { position: absolute; inset: 0; background: #eb6e9826; content: ""; pointer-events: none; }
+
+[data-article-image-frame] { position: relative; min-width: 0; }
+[data-article-image-frame] > img { display: block; margin: 0; }
+[data-article-image-credit] { overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 600; line-height: 1.45; }
+[data-article-image-credit="below"] { display: block; padding: 0.35rem 0.5rem; color: #584a56; text-align: right; }
+[data-article-image-credit="overlay"] { position: absolute; inset: auto 0.35rem 0.35rem auto; max-width: calc(100% - 0.7rem); padding: 0.2rem 0.4rem; border-radius: 0.25rem; color: white; background: #1e1820db; }
+
+:is(.article-editor-content, .article-prose) figure[data-article-standalone-image] { margin: 1.2em 0; min-width: 0; }
+:is(.article-editor-content, .article-prose) [data-article-image-frame] > img { margin: 0; }
 [data-article-layout-column] { min-width: 0; overflow-wrap: anywhere; }
 [data-article-layout-column] > :first-child { margin-top: 0; }
 [data-article-layout-column] > :last-child { margin-bottom: 0; }

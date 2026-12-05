@@ -26,11 +26,14 @@ export async function PATCH(
     return NextResponse.json({ error: "画像IDが正しくありません。" }, { status: 400 });
   }
   try {
-    const body = await request.json() as { altText?: unknown };
+    const body = await request.json() as { altText?: unknown; creditText?: unknown };
     if (typeof body.altText !== "string") {
       return NextResponse.json({ error: "代替テキストの形式が正しくありません。" }, { status: 400 });
     }
-    const media = await updateArticleMedia(id, body.altText);
+    if (body.creditText !== undefined && typeof body.creditText !== "string") {
+      return NextResponse.json({ error: "コピーライト・提供元の形式が正しくありません。" }, { status: 400 });
+    }
+    const media = await updateArticleMedia(id, body.altText, body.creditText);
     return media
       ? NextResponse.json({ ok: true, media })
       : NextResponse.json({ error: "画像が見つかりません。" }, { status: 404 });

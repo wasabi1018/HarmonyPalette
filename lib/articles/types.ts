@@ -37,6 +37,7 @@ export type ArticleMedia = {
   width: number | null;
   height: number | null;
   altText: string;
+  creditText: string;
   createdAt: string;
   updatedAt: string;
 };

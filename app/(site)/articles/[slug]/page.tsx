@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookCopy, BookOpen } from "lucide-react";
 import { ArticlePreview } from "@/components/admin/article-preview";
+import { normalizeArticleImageCredit } from "@/lib/articles/image-credit";
 import { ArticleViewTracker } from "@/components/article-view-tracker";
 import { OfficialNotice } from "@/components/official-notice";
 import { RakutenBanner } from "@/components/rakuten-banner";
@@ -208,6 +209,7 @@ export default async function ArticleDetailPage({
         title={article.title}
         excerpt={article.excerpt}
         coverImageUrl={coverImageUrl}
+        coverImageCredit={normalizeArticleImageCredit(article.contentJson.coverImageCredit)}
         contentHtml={preparedContent.html}
         tags={article.tags}
         publishedAt={article.publishedAt || article.updatedAt}

@@ -1,5 +1,6 @@
 import { Node, type JSONContent } from "@tiptap/react";
 import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { readArticleImageCredit, renderArticleImageFrame, type ArticleImageCredit } from "@/lib/articles/image-credit";
 
 export const articleLayouts = [
   { value: "image-left", label: "左に写真・右に文章" },
@@ -8,8 +9,8 @@ export const articleLayouts = [
 ] as const;
 
 export type ArticleLayoutKind = typeof articleLayouts[number]["value"];
-export type ArticleLayoutImageValue = { src: string; alt: string; caption: string };
-export type ApplyLayoutImage = (image: Pick<ArticleLayoutImageValue, "src" | "alt">) => void;
+export type ArticleLayoutImageValue = { src: string; alt: string; caption: string; credit: ArticleImageCredit | null };
+export type ApplyLayoutImage = (image: Pick<ArticleLayoutImageValue, "src" | "alt" | "credit">) => void;
 export type ArticleLayoutImageOptions = {
   onChooseImage: (apply: ApplyLayoutImage) => void;
   onUploadImage: (file: File, apply: ApplyLayoutImage) => Promise<boolean>;
@@ -86,13 +87,14 @@ export const ArticleLayoutImage = Node.create<ArticleLayoutImageOptions>({
       src: { default: "", rendered: false, parseHTML: (element) => element.querySelector("img")?.getAttribute("src") ?? "" },
       alt: { default: "", rendered: false, parseHTML: (element) => element.querySelector("img")?.getAttribute("alt") ?? "" },
       caption: { default: "", rendered: false, parseHTML: (element) => element.querySelector("figcaption")?.textContent ?? "" },
+      credit: { default: null, rendered: false, parseHTML: readArticleImageCredit },
     };
   },
   parseHTML() { return [{ tag: "figure[data-article-image]" }]; },
   renderHTML({ node }): DOMOutputSpec {
-    const { src, alt, caption } = node.attrs as ArticleLayoutImageValue;
+    const { src, alt, caption, credit } = node.attrs as ArticleLayoutImageValue;
     const children: DOMOutputSpec[] = [];
-    if (src) children.push(["img", { src, alt }]);
+    if (src) children.push(renderArticleImageFrame(["img", { src, alt }], credit));
     if (caption) children.push(["figcaption", {}, caption]);
     return ["figure", { "data-article-image": "" }, ...children];
   },

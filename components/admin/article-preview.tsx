@@ -2,7 +2,9 @@
 
 import { CalendarDays, Clock3, List, RefreshCw, UserRound, X } from "lucide-react";
 import { ArticleShareActions } from "@/components/article-share-actions";
+import { ArticleImageFrame } from "@/components/article-image-frame";
 import { formatArticlePublishedDate } from "@/lib/articles/content-presentation";
+import type { ArticleImageCredit } from "@/lib/articles/image-credit";
 import type { ArticleHeading } from "@/lib/articles/publishing";
 import type { ArticleTag } from "@/lib/articles/types";
 import type { ReactNode } from "react";
@@ -11,6 +13,7 @@ type ArticlePreviewProps = {
   title: string;
   excerpt: string;
   coverImageUrl: string;
+  coverImageCredit?: ArticleImageCredit;
   contentHtml: string;
   tags: ArticleTag[];
   publishedAt: string;
@@ -37,6 +40,7 @@ export function ArticlePreview({
   title,
   excerpt,
   coverImageUrl,
+  coverImageCredit,
   contentHtml,
   tags,
   publishedAt,
@@ -129,12 +133,10 @@ export function ArticlePreview({
 
         {coverImageUrl && (
           <div className="mt-8 overflow-hidden rounded-[26px] border border-pink/10 bg-white shadow-soft">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={coverImageUrl}
-              alt={`${title || "記事"}のアイキャッチ画像`}
-              className="aspect-video w-full object-cover"
-            />
+            <ArticleImageFrame credit={coverImageCredit}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverImageUrl} alt={`${title || "記事"}のアイキャッチ画像`} className="aspect-video w-full object-cover" />
+            </ArticleImageFrame>
           </div>
         )}
 
