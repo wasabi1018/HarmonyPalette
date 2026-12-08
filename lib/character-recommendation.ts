@@ -1,5 +1,6 @@
 import type { Character } from "@/data/types";
 import { getEntryCharacterNames, getScheduleSourceKey, type ScheduleEntry } from "@/lib/schedule-store";
+import { siteUrl } from "@/lib/site-config";
 
 export type CharacterRecommendationAppearance = {
   key: string;
@@ -188,7 +189,19 @@ export function groupRecommendationRankingDays(
   return groups.map(({ rank, days: groupedDays }) => ({ rank, days: groupedDays }));
 }
 
-export function buildCharacterRecommendationMessage({
+export function buildCharacterRecommendationScheduleUrl(month: string, characterName: string) {
+  const characterParam = characterName.replace(/[^\p{L}\p{N}]/gu, encodeURIComponent);
+  return `${siteUrl("/schedule")}?from=${month}-01&to=${endOfMonth(month)}&character=${characterParam}`;
+}
+
+export function buildCharacterRecommendationDmText(month: string, characterName: string) {
+  const displayName = characterName === "マイメロディ" ? "マイメロ" : characterName;
+  return `ランキング以外の${displayName}のスケジュールは
+こちらから確認できます🩷
+${buildCharacterRecommendationScheduleUrl(month, characterName)}`;
+}
+
+export function buildCharacterRecommendationPostText({
   month,
   characterName,
   days,

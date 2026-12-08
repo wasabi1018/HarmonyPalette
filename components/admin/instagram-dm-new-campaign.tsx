@@ -10,7 +10,7 @@ import {
 import { useInstagramSessionState, useInstagramUnsavedChanges } from "@/components/admin/instagram-session-provider";
 import type { PreparedInstagramDmAsset } from "@/lib/instagram-admin-session";
 import {
-  buildCharacterRecommendationMessage, buildCharacterRecommendations,
+  buildCharacterRecommendationDmText, buildCharacterRecommendations,
 } from "@/lib/character-recommendation";
 import type { InitialCharacterData } from "@/lib/character-store";
 import type { InitialParkOperatingDayData } from "@/lib/park-operating-day-store";
@@ -83,9 +83,7 @@ export function InstagramDmNewCampaign({ initialScheduleData, initialCharacterDa
     const character = initialCharacterData.characters.find((item) => item.id === id);
     if (!character) return [];
     const days = buildCharacterRecommendations(month, character, initialScheduleData.entries, closedDates);
-    const dmText = buildCharacterRecommendationMessage({
-      month, characterName: character.name, days,
-    });
+    const dmText = buildCharacterRecommendationDmText(month, character.name);
     return [{ character, days, dmText }];
   }), [selectedIds, initialCharacterData.characters, month, initialScheduleData.entries, closedDates]);
   const activeAsset = selectedAssets.find((item) => item.character.id === activeId) ?? selectedAssets[0];

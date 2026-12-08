@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Character } from "@/data/types";
 import {
-  buildCharacterRecommendationMessage,
+  buildCharacterRecommendationDmText,
+  buildCharacterRecommendationPostText,
   buildCharacterRecommendations,
   groupRecommendationRankingDays,
   groupRecommendationTitles,
   recommendationRank,
 } from "@/lib/character-recommendation";
 import type { ScheduleEntry } from "@/lib/schedule-store";
+import { siteUrl } from "@/lib/site-config";
 
 function character(overrides: Partial<Character> = {}): Character {
   return {
@@ -210,7 +212,27 @@ test("キャラクター名付きのファンスタジオ予定をファンス�
   ]);
 });
 
-test("DM定型文に対象月・キャラ・おすすめ日の予定とフォロー・コメントの案内を反映する", () => {
+test("DM文章は指定の案内文と対象月・キャラクターで絞り込んだURLを含む", () => {
+  assert.equal(
+    buildCharacterRecommendationDmText("2026-12", "マイメロディ"),
+    `ランキング以外のマイメロのスケジュールは\nこちらから確認できます🩷\n${siteUrl("/schedule")}?from=2026-12-01&to=2026-12-31&character=マイメロディ`,
+  );
+});
+
+test("別のキャラクター名を使い、うるう年の2月末日とURL内の記号を扱う", () => {
+  const name = "キキ&ララ + #";
+  const [line, , link] = buildCharacterRecommendationDmText("2028-02", name).split("\n");
+  const url = new URL(link);
+
+  assert.equal(line, `ランキング以外の${name}のスケジュールは`);
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    from: "2028-02-01",
+    to: "2028-02-29",
+    character: name,
+  });
+});
+
+test("投稿文に対象月・キャラ・おすすめ日の予定とフォロー・コメントの案内を反映する", () => {
   const melody = character({ id: "melody", name: "マイメロディ" });
   const days = buildCharacterRecommendations("2026-11", melody, [
     ...Array.from({ length: 7 }, (_, index) => entry(`greeting-${index}`, "2026-11-22", {
@@ -218,7 +240,7 @@ test("DM定型文に対象月・キャラ・おすすめ日の予定とフォロ
     })),
     entry("parade", "2026-11-22", { title: "パレードパラレル スターライトver.", characterIds: ["melody"], characterNames: ["マイメロディ"] }),
   ]);
-  const message = buildCharacterRecommendationMessage({
+  const message = buildCharacterRecommendationPostText({
     month: "2026-11", characterName: melody.name, days,
   });
 
@@ -231,33 +253,32 @@ test("DM定型文に対象月・キャラ・おすすめ日の予定とフォロ
   assert.ok(message.includes("#マイメロディ"));
   assert.ok(message.includes("来園前に公式情報をご確認ください。"));
   assert.doesNotMatch(message, /通常|花火|イルミネーション|https?:/);
-  assert.ok(message.length <= 1000, "自動DMへ登録できる文字数に収まる");
 });
 
-test("DMの紹介は画像の先頭グループと一致し、同順位でも内容が異なる日を混在させない", () => {
+test("投稿文の紹介は画像の先頭グループと一致し、同順位でも内容が異なる日を混在させない", () => {
   const days = buildCharacterRecommendations("2026-09", character(), [
     entry("one", "2026-09-21", { title: "グリーティング" }),
     entry("two", "2026-09-22", { title: "別イベント" }),
     entry("three", "2026-09-23", { title: "グリーティング" }),
   ]);
-  const message = buildCharacterRecommendationMessage({ month: "2026-09", characterName: "シナモン", days });
+  const message = buildCharacterRecommendationPostText({ month: "2026-09", characterName: "シナモン", days });
 
   assert.ok(message.includes("9/21(月)・9/23(水)は…"));
   assert.ok(message.includes("グリーティングが1回！"));
   assert.doesNotMatch(message, /9\/22|別イベント/);
 });
 
-test("補完のファンスタジオはDMで回数を断定せず、同じ内容のおすすめ日をまとめる", () => {
+test("補完のファンスタジオは投稿文で回数を断定せず、同じ内容のおすすめ日をまとめる", () => {
   const days = buildCharacterRecommendations("2026-09", character({ isFanStudioRegular: true }), []);
-  const message = buildCharacterRecommendationMessage({ month: "2026-09", characterName: "シナモン", days });
+  const message = buildCharacterRecommendationPostText({ month: "2026-09", characterName: "シナモン", days });
 
   assert.ok(message.includes("9/1(火)・9/2(水)・9/3(木)・ほか27日は…"));
   assert.ok(message.includes("ファンスタジオで会える予定"));
   assert.doesNotMatch(message, /ファンスタジオが1回/);
 });
 
-test("登場予定やキャラクターがない場合はDMのランキング受取案内を作成しない", () => {
-  assert.equal(buildCharacterRecommendationMessage({ month: "2026-11", characterName: "マイメロディ", days: [] }), "対象月に掲載中の登場予定がありません。");
+test("登場予定やキャラクターがない場合は投稿文のランキング受取案内を作成しない", () => {
+  assert.equal(buildCharacterRecommendationPostText({ month: "2026-11", characterName: "マイメロディ", days: [] }), "対象月に掲載中の登場予定がありません。");
   const days = buildCharacterRecommendations("2026-09", character(), [entry("one", "2026-09-01")]);
-  assert.equal(buildCharacterRecommendationMessage({ month: "2026-09", characterName: "", days }), "対象月に掲載中の登場予定がありません。");
+  assert.equal(buildCharacterRecommendationPostText({ month: "2026-09", characterName: "", days }), "対象月に掲載中の登場予定がありません。");
 });

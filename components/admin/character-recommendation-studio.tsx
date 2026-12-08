@@ -20,7 +20,9 @@ import type { PreparedInstagramDmAsset } from "@/lib/instagram-admin-session";
 
 import type { Character } from "@/data/types";
 import {
-  buildCharacterRecommendationMessage,
+  buildCharacterRecommendationDmText,
+  buildCharacterRecommendationPostText,
+  buildCharacterRecommendationScheduleUrl,
   buildCharacterRecommendations,
   groupRecommendationRankingDays,
   groupRecommendationTitles,
@@ -32,7 +34,6 @@ import {
   useParkOperatingDays,
 } from "@/lib/park-operating-day-store";
 import { type InitialScheduleData, useScheduleEntries } from "@/lib/schedule-store";
-import { siteUrl } from "@/lib/site-config";
 
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1350;
@@ -64,18 +65,6 @@ function formatShortDate(value: string) {
 
 function validAccent(value: string) {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : "#eb6e98";
-}
-
-export function scheduleUrl(month: string, characterName: string) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-  const params = new URLSearchParams({
-    character: characterName,
-    from: `${month}-01`,
-    to: lastDay,
-    view: "calendar",
-  });
-  return siteUrl(`/schedule?${params.toString()}#schedule-results`);
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -484,8 +473,8 @@ export function CharacterRecommendationStudio({
     () => groupRecommendationRankingDays(recommendations),
     [recommendations],
   );
-  const message = useMemo(
-    () => buildCharacterRecommendationMessage({
+  const postText = useMemo(
+    () => buildCharacterRecommendationPostText({
       month: selectedMonth,
       characterName: character?.name ?? "",
       days: recommendations,
@@ -494,6 +483,9 @@ export function CharacterRecommendationStudio({
   );
   const isBusy = isDownloading || isDisplaying || isPreparingDm;
   const canCreate = Boolean(character && recommendations.length > 0);
+  const dmText = character && canCreate
+    ? buildCharacterRecommendationDmText(selectedMonth, character.name)
+    : "対象月に掲載中の登場予定がありません。";
 
   const copyText = async (value: string, successMessage: string) => {
     try {
@@ -535,7 +527,7 @@ export function CharacterRecommendationStudio({
         month: selectedMonth,
         characterName: character.name,
         keywords: character.name,
-        dmText: message,
+        dmText,
         file,
       });
       setFeedback("自動DM用の画像と文言を準備しました。下の登録欄で対象の下書きを選んでください。");
@@ -589,7 +581,7 @@ export function CharacterRecommendationStudio({
           </p>
           <h2 className="mt-1 text-[22px] font-black text-ink">推しキャラおすすめ日画像</h2>
           <p className="mt-2 max-w-[760px] text-[12px] font-bold leading-6 text-ink/50">
-            対象月とキャラクターを選ぶと、登場予定が多い日を自動集計して、コメント返信用の画像とDM文章を作成します。
+            対象月とキャラクターを選ぶと、登場予定が多い日を自動集計して、コメント返信用の画像、DM文章、投稿文を作成します。
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-[10px] font-black text-lavender shadow-sm">
@@ -655,7 +647,8 @@ export function CharacterRecommendationStudio({
               </div>
               <button
                 type="button"
-                onClick={() => void copyText(message, "DM文章をコピーしました。")}
+                aria-label="DM文章をコピー"
+                onClick={() => void copyText(dmText, "DM文章をコピーしました。")}
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-lavender/10 px-3 text-[11px] font-black text-lavender transition hover:bg-lavender/15"
               >
                 <Clipboard size={14} aria-hidden="true" />コピー
@@ -663,19 +656,39 @@ export function CharacterRecommendationStudio({
             </div>
             <textarea
               readOnly
-              value={message}
+              value={dmText}
               aria-label="コメント返信用DM文章"
-              className="mt-4 h-64 w-full resize-none rounded-xl border border-ink/10 bg-[#fcfaff] p-3 text-[11px] font-bold leading-5 text-ink/60 outline-none"
+              className="mt-4 h-32 w-full resize-none rounded-xl border border-ink/10 bg-[#fcfaff] p-3 text-[11px] font-bold leading-5 text-ink/60 outline-none"
             />
             {character && (
               <button
                 type="button"
-                onClick={() => void copyText(scheduleUrl(selectedMonth, character.name), "スケジュールURLをコピーしました。")}
+                onClick={() => void copyText(buildCharacterRecommendationScheduleUrl(selectedMonth, character.name), "スケジュールURLをコピーしました。")}
                 className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-pink/15 text-[11px] font-black text-pink transition hover:bg-pink/5"
               >
                 <Link2 size={14} aria-hidden="true" />絞り込みURLだけコピー
               </button>
             )}
+          </section>
+
+          <section className="rounded-[22px] border border-lavender/15 bg-white p-5 shadow-soft">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[17px] font-black text-ink">投稿文</h3>
+              <button
+                type="button"
+                aria-label="投稿文をコピー"
+                onClick={() => void copyText(postText, "投稿文をコピーしました。")}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-lavender/10 px-3 text-[11px] font-black text-lavender transition hover:bg-lavender/15"
+              >
+                <Clipboard size={14} aria-hidden="true" />コピー
+              </button>
+            </div>
+            <textarea
+              readOnly
+              value={postText}
+              aria-label="Instagram投稿文"
+              className="mt-4 h-64 w-full resize-none rounded-xl border border-ink/10 bg-[#fcfaff] p-3 text-[11px] font-bold leading-5 text-ink/60 outline-none"
+            />
           </section>
         </aside>
 
