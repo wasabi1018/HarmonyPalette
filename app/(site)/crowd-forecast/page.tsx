@@ -4,7 +4,9 @@ import { CrowdForecastCalendar } from "@/components/crowd-forecast/calendar";
 import { SiteEventTracker } from "@/components/site-event-tracker";
 import { HotelGuideCta } from "@/components/hotels/hotel-guide-cta";
 import { readPublicForecast } from "@/lib/crowd-forecast/repository";
-export const revalidate = 86_400;
+import { SponsorSlot } from "@/components/advertising/sponsor-slots";
+import { readPlacements } from "@/lib/advertising/repository";
+export const revalidate = 300;
 export const metadata: Metadata = {
   title: "混雑予想",
   description:
@@ -12,11 +14,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/crowd-forecast" },
 };
 export default async function CrowdForecastPage() {
-  const forecast = await readPublicForecast();
+  const [forecast, [banner]] = await Promise.all([readPublicForecast(), readPlacements("crowd-calendar")]);
   return (
     <>
       <Suspense fallback={null}><SiteEventTracker eventName="crowd_forecast_page_view" sessionKey="crowd-forecast-view" /></Suspense>
-      <CrowdForecastCalendar forecast={forecast} />
+      <CrowdForecastCalendar forecast={forecast} afterCalendar={<SponsorSlot {...banner} />} />
       <HotelGuideCta source="crowd" />
     </>
   );

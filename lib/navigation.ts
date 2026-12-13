@@ -11,6 +11,7 @@ export const mainNavigation = [
 export const informationNavigation = [
   { label: "このサイトについて", href: "/about" },
   { label: "プライバシーポリシー", href: "/privacy" },
+  { label: "広告掲載のご案内", href: "/advertising" },
   { label: "お問い合わせ", href: "/contact" },
   { label: "利用規約・免責事項", href: "/terms" },
 ];

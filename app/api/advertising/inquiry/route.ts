@@ -1,0 +1,74 @@
+import { after } from "next/server";
+import { AdvertisingInputError, email, escapeHtml, externalUrl, id, month, number, readJson, sameOrigin, string } from "@/lib/advertising/input";
+import { addMonths, isPlan, jstMonth, planDetails, planMonths, quotePrice, webKind, yen } from "@/lib/advertising/model";
+import { adDb, checked, emailFingerprint, readPricing, requestFingerprint } from "@/lib/advertising/repository";
+import { mailEnvelope, mailHtml, processMail } from "@/lib/advertising/mail";
+import { siteUrl } from "@/lib/site-config";
+import { requestOrigin } from "@/lib/analytics/request";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return Response.json({ error: "送信元を確認してください。" }, { status: 403 });
+  try {
+    const body = await readJson(request, 18000);
+    const inquiry = id(body.id);
+    const address = email(body.email);
+    if (body.consent !== true || body.website_check) throw new AdvertisingInputError("入力内容と同意欄を確認してください。");
+    const secret = process.env.TURNSTILE_SECRET_KEY;
+    const env = mailEnvelope();
+    if (!secret || !process.env.RESEND_API_KEY) throw new Error("inquiry_integration_unconfigured");
+    const db = adDb();
+    const allowed = checked(await db.rpc("advertising_rate", { scope_: "inquiry", key_: requestFingerprint(request), seconds_: 3600, limit_: 8 }));
+    if (!allowed) return Response.json({ error: "時間をおいて再度送信してください。" }, { status: 429 });
+    const existing = checked(await db.from("advertising_inquiries").select("number").eq("id", inquiry).eq("email", address).limit(1));
+    if (existing.length) return Response.json({ number: existing[0].number });
+    const plan = string(body.plan, 40);
+    if (!isPlan(plan)) throw new AdvertisingInputError("広告プランを選択してください。");
+    const industry = string(body.industry, 40);
+    const [pricing, category] = await Promise.all([
+      readPricing(), db.from("advertising_categories").select("id").eq("name", industry).eq("enabled", true).limit(1),
+    ]);
+    if (!checked(category).length) throw new AdvertisingInputError("業種を選択してください。");
+    const duration = webKind(plan) ? number(body.months, 1, 12) : 1;
+    if (!planMonths(plan).includes(duration)) throw new AdvertisingInputError("契約期間を選択してください。");
+    const start = webKind(plan) ? month(body.start_month) : null;
+    if (start && (start < addMonths(jstMonth(), 1) || start > addMonths(jstMonth(), 6))) throw new AdvertisingInputError("掲載開始月を選択してください。");
+    const values = {
+      id: inquiry, name: string(body.name, 100), contact: string(body.contact, 80), email: address,
+      phone: string(body.phone, 35, false) || null, website: externalUrl(body.website), instagram: externalUrl(body.instagram, true),
+      industry, plan_id: plan, start_month: start, months: start ? duration : null, message: string(body.message, 2500),
+      estimate: quotePrice(pricing.plans, plan, duration, pricing.follower) ?? { total: null, follower: pricing.follower?.count ?? null },
+    };
+    const token = string(body.token, 2048);
+    const verify = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(4500),
+      body: new URLSearchParams({ secret, response: token }),
+    });
+    const verdict = await verify.json() as { success?: boolean; hostname?: string; action?: string };
+    if (!verify.ok || !verdict.success || verdict.hostname !== new URL(requestOrigin(request)).hostname || verdict.action !== "advertising_inquiry") {
+      throw new AdvertisingInputError("本人確認をやり直してください。");
+    }
+    if (!checked(await db.rpc("advertising_rate", { scope_: "inquiry-email", key_: emailFingerprint(address), seconds_: 3600, limit_: 4 }))) {
+      return Response.json({ error: "時間をおいて再度送信してください。" }, { status: 429 });
+    }
+    const fields: [string, unknown][] = [
+      ["問い合わせ番号", "[[HP_INQUIRY_NUMBER]]"], ["受付日時", new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" }).format(new Date())],
+      ["会社名・店舗名", values.name], ["担当者名", values.contact], ["メールアドレス", address], ["希望プラン", planDetails[plan][0]],
+      ["掲載希望期間", start ? start.slice(0, 7) + "から" + duration + "か月" : "個別調整"],
+      ["概算料金", values.estimate.total === null ? "個別見積もり" : yen(values.estimate.total)], ["基準フォロワー数", values.estimate.follower ?? "対象外・取得待ち"],
+      ["問い合わせ内容", values.message],
+    ];
+    const jobs = [
+      { kind: "inquiry-notice", recipient: env.owner, reply_to: address, subject: "【Harmony Palette】広告掲載のお問い合わせ", html: mailHtml("広告掲載のお問い合わせ", fields, '<p><a href="'+escapeHtml(siteUrl("/admin/advertising"))+'">広告管理を開く</a></p>') },
+      { kind: "inquiry-receipt", recipient: address, reply_to: env.reply, subject: "【Harmony Palette】広告掲載のお問い合わせを受け付けました", html: mailHtml("お問い合わせ受付", [["問い合わせ番号", "[[HP_INQUIRY_NUMBER]]"], ["希望プラン", planDetails[plan][0]]], "<p>運営者が内容を確認し、メールでご連絡します。この時点では契約は成立せず、掲載枠も確保されません。</p>") },
+    ];
+    const received = checked(await db.rpc("advertising_submit", { inquiry: values, emails: jobs }));
+    after(async () => { try { await processMail(inquiry); } catch { console.error("Advertising inquiry email deferred to cron."); } });
+    return Response.json({ number: received }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AdvertisingInputError) return Response.json({ error: error.message }, { status: 400 });
+    return Response.json({ error: "現在、受付できません。時間をおいて再度お試しください。" }, { status: 503 });
+  }
+}

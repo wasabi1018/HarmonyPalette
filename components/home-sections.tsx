@@ -18,6 +18,8 @@ import { InstagramEmbedSection } from "./instagram-embed-section";
 import { SectionHeading } from "./section-heading";
 import { RakutenPrSection } from "./rakuten-pr-section";
 import { RakutenBanner } from "./rakuten-banner";
+import { SponsorSlot } from "./advertising/sponsor-slots";
+import type { PublicPlacement } from "@/lib/advertising/repository";
 
 function formatArticleDate(value: string | null) {
   if (!value) return "";
@@ -61,7 +63,7 @@ function LatestArticles({ articles }: { articles: ArticleSummary[] }) {
   );
 }
 
-export function HomeSections({ latestArticles, instagramPostUrls, guideCards, initialScheduleData, initialCharacterData, initialOperatingDayData, rakutenPr = null, rakutenBanner = null }: {
+export function HomeSections({ latestArticles, instagramPostUrls, guideCards, initialScheduleData, initialCharacterData, initialOperatingDayData, rakutenPr = null, rakutenBanner = null, shopAds, bannerAds }: {
   latestArticles: ArticleSummary[];
   instagramPostUrls: InstagramPostUrls;
   guideCards: HomepageGuideCard[];
@@ -70,15 +72,18 @@ export function HomeSections({ latestArticles, instagramPostUrls, guideCards, in
   initialOperatingDayData: InitialParkOperatingDayData;
   rakutenPr?: RakutenPrDisplay | null;
   rakutenBanner?: RakutenBannerPlacement | null;
+  shopAds?: PublicPlacement;
+  bannerAds?: PublicPlacement;
 }) {
   return (
     <>
       <h1 className="sr-only">Harmony Palette</h1>
       <HomeTodayOverview initialScheduleData={initialScheduleData} initialOperatingDayData={initialOperatingDayData} />
       <LatestArticles articles={latestArticles} />
-      <RakutenBanner banner={rakutenBanner} />
+      {bannerAds ? <SponsorSlot {...bannerAds} fallback={rakutenBanner ? <RakutenBanner banner={rakutenBanner} /> : undefined} /> : <RakutenBanner banner={rakutenBanner} />}
       <HomeBirthdayRibbon initialCharacterData={initialCharacterData} />
       <HomeTodaySections initialScheduleData={initialScheduleData} initialCharacterData={initialCharacterData} initialOperatingDayData={initialOperatingDayData} />
+      {shopAds && <SponsorSlot {...shopAds} />}
       <HotelGuideCta source="home" compact />
       <section aria-label="来園に役立つガイド" className="mx-auto max-w-[1200px] px-4 pt-10 sm:px-6 lg:px-8">
         <SectionHeading title="来園に役立つガイド" />
