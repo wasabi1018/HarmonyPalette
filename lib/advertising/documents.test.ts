@@ -33,7 +33,7 @@ const customQuote = {
     endDay: "2027-06-30", total: 18700, discount: 1100, web: 18700, instagram: 0 },
 };
 const standardInvoice = {
-  ...standardQuote, id: "standard-invoice", number: 21, kind: "invoice",
+  ...standardQuote, id: "standard-invoice", number: 21, kind: "invoice", replaces: "original-invoice", correction: "請求先の変更",
   snapshot: { ...standardQuote.snapshot, quoteLayout: undefined, layout: "standard-v1" },
 };
 const standardReceipt = {
@@ -44,7 +44,10 @@ const registeredReceipt = {
   ...standardReceipt, id: "registered-receipt", number: 23,
   snapshot: { ...standardReceipt.snapshot, issuer: { ...brandOnlyIssuer, registered: true, registration: "T1234567890123" } },
 };
-const fixtures = new Map([document, brandOnlyDocument, standardQuote, customQuote, standardInvoice, standardReceipt, registeredReceipt].map((file) => [file.id, file]));
+const correctedQuotes = [document, standardQuote, { ...standardQuote, snapshot: { ...standardQuote.snapshot, quoteLayout: undefined, layout: "standard-v1" } }]
+  .map((original, index) => ({ ...original, id: `corrected-quote-${index}`, replaces: original.id, correction: "社内向けの訂正メモ" }));
+const reissuedQuote = { ...standardQuote, id: "reissued-quote", replaces: standardQuote.id, correction: null };
+const fixtures = new Map([document, brandOnlyDocument, standardQuote, customQuote, standardInvoice, standardReceipt, registeredReceipt, ...correctedQuotes, reissuedQuote].map((file) => [file.id, file]));
 const query = { select: () => query, eq: (_column: string, id: string) => ({ maybeSingle: async () => ({ data: fixtures.get(id) ?? null, error: null }) }) };
 mock.module("server-only", { defaultExport: {} });
 mock.module(pathToFileURL(resolve(__dirname, "repository.ts")), { namedExports: { adDb: () => ({ from: () => query }), checked: (result: { data: unknown }) => result.data } });
@@ -126,6 +129,17 @@ test("quotes a custom amount in one line without subtracting the discount twice"
   assert.match(text, /適用割引\s+1,100円（明細金額に反映済み）/);
 });
 
+test("keeps correction reasons out of all quote layouts and still labels reissues", async () => {
+  for (const quote of correctedQuotes) {
+    const pdf = await documents.loadDocumentPdf(quote.id);
+    const text = await readPdfText(pdf.buffer);
+    assert.match(text, /見積書/);
+    assert.doesNotMatch(text, /訂正理由|社内向けの訂正メモ/);
+  }
+  const pdf = await documents.loadDocumentPdf(reissuedQuote.id);
+  assert.match(await readPdfText(pdf.buffer), /再発行/);
+});
+
 test("lays out a standard invoice with its own number, payment deadline, and bank details", async () => {
   const pdf = await documents.loadDocumentPdf(standardInvoice.id);
   const text = await readPdfText(pdf.buffer);
@@ -137,6 +151,7 @@ test("lays out a standard invoice with its own number, payment deadline, and ban
   assert.match(text, /値引き\s+—\s+—\s+-2,200円/);
   assert.match(text, /お振込先\s+金融機関\s+テスト銀行 本店\s+口座種別・番号\s+普通 000001/);
   assert.match(text, /口座名義\s+テスト口座名義/);
+  assert.match(text, /訂正理由\s+請求先の変更/);
   assert.doesNotMatch(text, /見積有効期限|登録番号|うち消費税/);
 });
 

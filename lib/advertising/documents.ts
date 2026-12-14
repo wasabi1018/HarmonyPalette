@@ -191,7 +191,9 @@ function drawStandardPricingDocument(doc: PDFKit.PDFDocument, source: DocumentRo
     : `実施予定月  ${data.startMonth.slice(0, 7)}`, left, doc.y + 4, { width });
   if (includedDiscount) doc.text(`適用割引  ${yen(includedDiscount)}（明細金額に反映済み）`, { width });
   if (data.terms.follower != null) doc.text(`算定基準フォロワー数  ${Number(data.terms.follower).toLocaleString("ja-JP")}人`, { width });
-  if (source.replaces) doc.text(source.correction ? `訂正理由  ${source.correction}` : "再発行", { width });
+  if (source.replaces && (invoice || !source.correction)) {
+    doc.text(source.correction ? `訂正理由  ${source.correction}` : "再発行", { width });
+  }
   doc.text("お支払い方法  銀行振込", { width });
   if (invoice) {
     doc.fillColor(ink).fontSize(11).text("お振込先", left, doc.y + 13, { width });
@@ -261,7 +263,9 @@ function drawLegacyDocument(doc: PDFKit.PDFDocument, source: DocumentRow) {
   if (source.kind === "quote") doc.text("見積もり有効期限 " + data.expires);
   if (source.kind === "invoice") doc.text("お支払い期限 " + data.due);
   if (source.kind === "receipt") doc.text("入金確認日 " + data.received + " ／ 入金額 " + yen(data.paid));
-  if (source.replaces) doc.text(source.correction ? "訂正理由 " + source.correction : "再発行");
+  if (source.replaces && (source.kind !== "quote" || !source.correction)) {
+    doc.text(source.correction ? "訂正理由 " + source.correction : "再発行");
+  }
   doc.moveDown().text([issuer.business, issuer.issuer].filter(Boolean).join(" "));
   if (issuer.address) doc.text(issuer.address);
   doc.text([issuer.email, issuer.phone].filter(Boolean).join("  "));
