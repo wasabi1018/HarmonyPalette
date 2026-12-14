@@ -32,7 +32,19 @@ const customQuote = {
   snapshot: { ...standardQuote.snapshot, plan: "個別のWeb掲載", terms: { unitWeb: 3300, override: true }, months: 6,
     endDay: "2027-06-30", total: 18700, discount: 1100, web: 18700, instagram: 0 },
 };
-const fixtures = new Map([document, brandOnlyDocument, standardQuote, customQuote].map((file) => [file.id, file]));
+const standardInvoice = {
+  ...standardQuote, id: "standard-invoice", number: 21, kind: "invoice",
+  snapshot: { ...standardQuote.snapshot, quoteLayout: undefined, layout: "standard-v1" },
+};
+const standardReceipt = {
+  ...brandOnlyDocument, id: "standard-receipt", number: 22, kind: "receipt",
+  snapshot: { ...brandOnlyDocument.snapshot, layout: "standard-v1", paid: 3300, received: "2026-12-10" },
+};
+const registeredReceipt = {
+  ...standardReceipt, id: "registered-receipt", number: 23,
+  snapshot: { ...standardReceipt.snapshot, issuer: { ...brandOnlyIssuer, registered: true, registration: "T1234567890123" } },
+};
+const fixtures = new Map([document, brandOnlyDocument, standardQuote, customQuote, standardInvoice, standardReceipt, registeredReceipt].map((file) => [file.id, file]));
 const query = { select: () => query, eq: (_column: string, id: string) => ({ maybeSingle: async () => ({ data: fixtures.get(id) ?? null, error: null }) }) };
 mock.module("server-only", { defaultExport: {} });
 mock.module(pathToFileURL(resolve(__dirname, "repository.ts")), { namedExports: { adDb: () => ({ from: () => query }), checked: (result: { data: unknown }) => result.data } });
@@ -80,7 +92,7 @@ test("renders the brand-only PDF without loading a server-default font", async (
   assert.match(text, /Harmony Palette/);
   assert.match(text, /owner@example\.invalid/);
   assert.match(text, /テスト口座名義/);
-  assert.doesNotMatch(text, /運営 太郎|大分県速見郡|登録番号|うち消費税/);
+  assert.doesNotMatch(text, /運営 太郎|大分県速見郡|登録番号|うち消費税|品目・内容/);
 });
 
 test("distinguishes a missing document from a PDF generation failure", async () => {
@@ -112,4 +124,36 @@ test("quotes a custom amount in one line without subtracting the discount twice"
   assert.match(text, /個別のWeb掲載（6か月）\s+1式\s+18,700円\s+18,700円/);
   assert.match(text, /合計（税込）\s+18,700円/);
   assert.match(text, /適用割引\s+1,100円（明細金額に反映済み）/);
+});
+
+test("lays out a standard invoice with its own number, payment deadline, and bank details", async () => {
+  const pdf = await documents.loadDocumentPdf(standardInvoice.id);
+  const text = await readPdfText(pdf.buffer);
+  assert.equal(pdf.filename, "HP-INVOICE-000021.pdf");
+  assert.match(text, /請求番号\s+HP-INVOICE-000021/);
+  assert.match(text, /お支払い期限\s+2026-12-25/);
+  assert.match(text, /ご請求金額（税込）\s+23,300円/);
+  assert.match(text, /Web広告掲載\s+3か月\s+5,500円\s+16,500円/);
+  assert.match(text, /値引き\s+—\s+—\s+-2,200円/);
+  assert.match(text, /お振込先\s+金融機関\s+テスト銀行 本店\s+口座種別・番号\s+普通 000001/);
+  assert.match(text, /口座名義\s+テスト口座名義/);
+  assert.doesNotMatch(text, /見積有効期限|登録番号|うち消費税/);
+});
+
+test("shows the payment date and amount on the receipt with tax details only for registered issuers", async () => {
+  const pdf = await documents.loadDocumentPdf(standardReceipt.id);
+  const text = await readPdfText(pdf.buffer);
+  assert.equal(pdf.filename, "HP-RECEIPT-000022.pdf");
+  assert.match(text, /領収書番号\s+HP-RECEIPT-000022/);
+  assert.match(text, /発行日\s+2026-12-13\s+入金日\s+2026-12-10/);
+  assert.match(text, /領収金額（税込）\s+3,300円/);
+  assert.match(text, /但し\s+店舗紹介スポンサーの代金として/);
+  assert.match(text, /上記金額を領収いたしました。/);
+  assert.match(text, /掲載期間\s+2027-01-01\s+〜\s+2027-01-31/);
+  assert.doesNotMatch(text, /お支払い期限|テスト銀行|テスト口座名義|登録番号|うち消費税/);
+
+  const registered = await documents.loadDocumentPdf(registeredReceipt.id);
+  const registeredText = await readPdfText(registered.buffer);
+  assert.match(registeredText, /登録番号\s+T1234567890123/);
+  assert.match(registeredText, /10%対象（税込）\s+3,300円\s+うち消費税\s+300円/);
 });

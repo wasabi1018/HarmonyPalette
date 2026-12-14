@@ -34,6 +34,7 @@ type Snapshot = {
   terms: Record<string, unknown>; startMonth: string; endDay: string; months: number; total: number;
   tax: number; paid: number; due: string; expires: string; received?: string; discount: number;
   web: number; instagram: number; article: number; webContract: boolean;
+  layout?: "standard-v1";
   quoteLayout?: "standard-v1";
 };
 type DocumentRow = { id: string; number: number; kind: DocumentKind; snapshot: Snapshot; issued_at: string; correction: string | null; replaces: string | null; contract_id: string };
@@ -62,7 +63,7 @@ export async function issueDocument({ contract, kind, replaces, correction, requ
     startMonth: c.start_month, endDay: addDays(addMonths(c.start_month, c.months), -1), months: c.months, total: c.total,
     tax: round(c.total * 10 / 110), paid: c.paid, due: c.payment_due, expires: addDays(jstDay(), 14), discount: c.terms_snapshot.discount ?? 0, received,
     web: c.web_amount, instagram: c.instagram_amount, article: c.article_amount, webContract: Boolean(c.kind),
-    ...(kind === "quote" ? { quoteLayout: "standard-v1" } : {}),
+    layout: "standard-v1",
   };
   if (replaces) {
     const original = checked(await db.from("advertising_documents").select("snapshot,kind").eq("id", replaces).eq("contract_id", contract).single());
@@ -84,7 +85,7 @@ async function readDocument(id: string) {
   return result.data as DocumentRow;
 }
 
-function quoteLines(data: Snapshot) {
+function pricingLines(data: Snapshot) {
   const monthlyRate = Number(data.terms.unitWeb);
   const originalWebTotal = data.web + data.discount;
   const showWebRate = data.webContract && !data.terms.override && Number.isSafeInteger(monthlyRate) && monthlyRate > 0 && monthlyRate * data.months === originalWebTotal;
@@ -104,43 +105,65 @@ function quoteLines(data: Snapshot) {
   return { lines, includedDiscount: showWebRate ? 0 : data.discount };
 }
 
-function drawStandardQuote(doc: PDFKit.PDFDocument, source: DocumentRow) {
+const documentColors = { ink: "#202A37", muted: "#536171", rule: "#CCD4DD" };
+
+function drawDocumentHeader(doc: PDFKit.PDFDocument, source: DocumentRow) {
   const data = source.snapshot;
   const issuer = data.issuer;
   const left = doc.page.margins.left;
   const width = doc.page.width - left - doc.page.margins.right;
-  const right = left + width;
-  const ink = "#202A37";
-  const muted = "#536171";
-  const rule = "#CCD4DD";
+  const { ink, muted } = documentColors;
   const issueDate = jstDay(new Date(source.issued_at));
-  const { lines, includedDiscount } = quoteLines(data);
+  const labels = {
+    quote: { title: "御見積書", number: "見積番号", dateLabel: "見積有効期限", date: data.expires },
+    invoice: { title: "請求書", number: "請求番号", dateLabel: "お支払い期限", date: data.due },
+    receipt: { title: "領収書", number: "領収書番号", dateLabel: "入金日", date: data.received },
+  }[source.kind];
 
-  doc.fillColor(ink).fontSize(25).text("御見積書", left, 58, { width, align: "center" });
+  doc.fillColor(ink).fontSize(25).text(labels.title, left, 58, { width, align: "center" });
   const contactTop = 111;
   const issuerColumn = 196;
-  const issuerLeft = right - issuerColumn;
+  const issuerLeft = left + width - issuerColumn;
   const addresseeColumn = issuerLeft - left - 23;
   doc.fontSize(15).text(`${data.advertiser.name} 御中`, left, contactTop, { width: addresseeColumn, lineGap: 3 });
   if (data.advertiser.address) doc.fontSize(10).text(data.advertiser.address, left, doc.y + 4, { width: addresseeColumn });
   const addresseeBottom = doc.y;
 
-  doc.fillColor(muted).fontSize(10).text(`見積番号  ${formatNumber(source)}`, issuerLeft, contactTop, { width: issuerColumn, align: "right" });
+  doc.fillColor(muted).fontSize(10).text(`${labels.number}  ${formatNumber(source)}`, issuerLeft, contactTop, { width: issuerColumn, align: "right" });
   doc.text(`発行日  ${issueDate}`, { width: issuerColumn, align: "right" });
-  doc.text(`見積有効期限  ${data.expires}`, { width: issuerColumn, align: "right" });
+  if (labels.date) doc.text(`${labels.dateLabel}  ${labels.date}`, { width: issuerColumn, align: "right" });
   doc.fillColor(ink).fontSize(12).text([issuer.business, issuer.issuer].filter(Boolean).join(" "), issuerLeft, doc.y + 10, { width: issuerColumn, align: "right" });
   if (issuer.address) doc.fontSize(9).text(issuer.address, { width: issuerColumn, align: "right" });
   doc.fontSize(9).text(issuer.email, { width: issuerColumn, align: "right" });
   if (issuer.phone) doc.text(issuer.phone, { width: issuerColumn, align: "right" });
   if (issuer.registered) doc.text(`登録番号  ${issuer.registration}`, { width: issuerColumn, align: "right" });
 
-  let y = Math.max(addresseeBottom, doc.y) + 20;
-  doc.fillColor(ink).fontSize(12).text(`件名　${data.plan}`, left, y, { width });
-  doc.fontSize(10).text("下記のとおりお見積り申し上げます。", left, doc.y + 5, { width });
-  y = doc.y + 13;
+  return Math.max(addresseeBottom, doc.y) + 20;
+}
+
+function drawDocumentAmount(doc: PDFKit.PDFDocument, y: number, label: string, amount: number) {
+  const left = doc.page.margins.left;
+  const width = doc.page.width - left - doc.page.margins.right;
+  const right = left + width;
   doc.rect(left, y, width, 44).fill("#EFF3F6");
-  doc.fillColor(ink).fontSize(12).text("御見積金額（税込）", left + 12, y + 14, { width: width - 185, lineBreak: false });
-  doc.fontSize(20).text(yen(data.total), right - 164, y + 9, { width: 151, align: "right" });
+  doc.fillColor(documentColors.ink).fontSize(12).text(label, left + 12, y + 14, { width: width - 185, lineBreak: false });
+  doc.fontSize(20).text(yen(amount), right - 164, y + 9, { width: 151, align: "right" });
+}
+
+function drawStandardPricingDocument(doc: PDFKit.PDFDocument, source: DocumentRow) {
+  const data = source.snapshot;
+  const issuer = data.issuer;
+  const left = doc.page.margins.left;
+  const width = doc.page.width - left - doc.page.margins.right;
+  const right = left + width;
+  const { ink, muted, rule } = documentColors;
+  const { lines, includedDiscount } = pricingLines(data);
+  const invoice = source.kind === "invoice";
+  let y = drawDocumentHeader(doc, source);
+  doc.fillColor(ink).fontSize(12).text(`件名　${data.plan}`, left, y, { width });
+  doc.fontSize(10).text(invoice ? "下記のとおりご請求申し上げます。" : "下記のとおりお見積り申し上げます。", left, doc.y + 5, { width });
+  y = doc.y + 13;
+  drawDocumentAmount(doc, y, invoice ? "ご請求金額（税込）" : "御見積金額（税込）", data.total);
 
   y += 63;
   const columns = [width - 226, 62, 82, 82];
@@ -170,8 +193,31 @@ function drawStandardQuote(doc: PDFKit.PDFDocument, source: DocumentRow) {
   if (data.terms.follower != null) doc.text(`算定基準フォロワー数  ${Number(data.terms.follower).toLocaleString("ja-JP")}人`, { width });
   if (source.replaces) doc.text(source.correction ? `訂正理由  ${source.correction}` : "再発行", { width });
   doc.text("お支払い方法  銀行振込", { width });
-  doc.text(`振込先  ${issuer.bank} ${issuer.branch} ${issuer.accountType} ${issuer.account}`, { width });
+  if (invoice) {
+    doc.fillColor(ink).fontSize(11).text("お振込先", left, doc.y + 13, { width });
+    doc.fillColor(muted).fontSize(10).text(`金融機関  ${issuer.bank} ${issuer.branch}`, left, doc.y + 4, { width });
+    doc.text(`口座種別・番号  ${issuer.accountType} ${issuer.account}`, { width });
+  } else {
+    doc.text(`振込先  ${issuer.bank} ${issuer.branch} ${issuer.accountType} ${issuer.account}`, { width });
+  }
   doc.text(`口座名義  ${issuer.accountName}`, { width });
+}
+
+function drawStandardReceipt(doc: PDFKit.PDFDocument, source: DocumentRow) {
+  const data = source.snapshot;
+  const left = doc.page.margins.left;
+  const width = doc.page.width - left - doc.page.margins.right;
+  const { ink, muted } = documentColors;
+  const y = drawDocumentHeader(doc, source);
+
+  drawDocumentAmount(doc, y, "領収金額（税込）", data.paid);
+  doc.fillColor(ink).fontSize(12).text(`但し　${data.plan}の代金として`, left, y + 63, { width });
+  doc.fontSize(11).text("上記金額を領収いたしました。", left, doc.y + 5, { width });
+  doc.fillColor(muted).fontSize(10).text(data.webContract
+    ? `掲載期間  ${data.startMonth} 〜 ${data.endDay}（${data.months}か月）`
+    : `実施予定月  ${data.startMonth.slice(0, 7)}`, left, doc.y + 19, { width });
+  if (data.issuer.registered) doc.text(`10%対象（税込）  ${yen(data.total)}  うち消費税  ${yen(data.tax)}`, { width });
+  if (source.replaces) doc.text(source.correction ? `訂正理由  ${source.correction}` : "再発行", { width });
 }
 
 export async function loadDocumentPdf(id: string) {
@@ -188,8 +234,9 @@ export async function loadDocumentPdf(id: string) {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  if (source.kind === "quote" && data.quoteLayout === "standard-v1") drawStandardQuote(doc, source);
-  else drawLegacyDocument(doc, source);
+  if (data.layout !== "standard-v1" && !(source.kind === "quote" && data.quoteLayout === "standard-v1")) drawLegacyDocument(doc, source);
+  else if (source.kind === "receipt") drawStandardReceipt(doc, source);
+  else drawStandardPricingDocument(doc, source);
   doc.end();
   return { buffer: await output, filename: formatNumber(source) + ".pdf" };
 }
