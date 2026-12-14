@@ -2,16 +2,16 @@ import { getAdminAccess } from "@/lib/supabase/auth-server";
 import { adDb, checked } from "@/lib/advertising/repository";
 import { AdvertisingInputError, externalUrl, id, instant, sameOrigin, string } from "@/lib/advertising/input";
 import { audit } from "@/lib/advertising/admin";
+import { creativeImageTypes, maxCreativeImageBytes } from "@/lib/advertising/creative-image";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 
-const maxSize = 3 * 1024 * 1024;
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "送信元を確認してください。" }, { status: 403 });
   const access = await getAdminAccess();
   if (!access.ok) return Response.json({ error: "管理者認証が必要です。" }, { status: 401 });
   const size = Number(request.headers.get("content-length"));
-  if (!size || size > maxSize + 16384) return Response.json({ error: "画像は3MB以下にしてください。" }, { status: 413 });
+  if (!size || size > maxCreativeImageBytes + 16384) return Response.json({ error: "画像は3MB以下にしてください。" }, { status: 413 });
   try {
     const body = await request.formData();
     const creative = id(body.get("request_id"));
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const c = checked(await db.from("advertising_contracts").select("kind,state").eq("id", contract).single());
     if (!url || !c.kind || c.state === "cancelled" || (c.kind === "shop" ? mode !== "shop" : !["image", "template"].includes(mode))) throw new AdvertisingInputError("契約に対応する素材形式とリンク先を確認してください。");
     const photo = body.get("image");
-    if (!(photo instanceof File) || !photo.size || photo.size > maxSize || !["image/jpeg", "image/png", "image/webp"].includes(photo.type)) throw new AdvertisingInputError("JPEG・PNG・WebPの画像を3MB以下で指定してください。");
+    if (!(photo instanceof File) || !photo.size || photo.size > maxCreativeImageBytes || !creativeImageTypes.includes(photo.type)) throw new AdvertisingInputError("JPEG・PNG・WebPの画像を3MB以下で指定してください。");
     const asset = sharp(Buffer.from(await photo.arrayBuffer()), { limitInputPixels: 16000000, failOn: "error" });
     const metadata = await asset.metadata();
     if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format) || (metadata.pages ?? 1) > 1) throw new AdvertisingInputError("静止画を指定してください。");
