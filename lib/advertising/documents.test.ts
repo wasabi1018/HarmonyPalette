@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import test, { before, mock } from "node:test";
+import PDFDocument from "pdfkit";
 
 const issuer = {
   business: "ハーモニーパレット", issuer: "運営 太郎", address: "大分県速見郡",
@@ -21,7 +22,7 @@ const brandOnlyDocument = {
   snapshot: { ...document.snapshot, issuer: brandOnlyIssuer },
 };
 const fixtures = new Map([[document.id, document], [brandOnlyDocument.id, brandOnlyDocument]]);
-const query = { select: () => query, eq: (_column: string, id: string) => ({ single: async () => ({ data: fixtures.get(id) }) }) };
+const query = { select: () => query, eq: (_column: string, id: string) => ({ maybeSingle: async () => ({ data: fixtures.get(id) ?? null, error: null }) }) };
 mock.module("server-only", { defaultExport: {} });
 mock.module(pathToFileURL(resolve(__dirname, "repository.ts")), { namedExports: { adDb: () => ({ from: () => query }), checked: (result: { data: unknown }) => result.data } });
 let documents: typeof import("./documents");
@@ -52,15 +53,23 @@ test("renders selectable Japanese characters and excludes registration marker fo
   assert.doesNotMatch(text, /登録番号/);
 });
 
-test("allows the brand as the only issuer name and keeps the bank's payee name separate", async () => {
+test("renders the brand-only PDF without loading a server-default font", async (context) => {
   assert.deepEqual(documents.parseIssuer(brandOnlyIssuer), brandOnlyIssuer);
   assert.throws(() => documents.parseIssuer({ ...brandOnlyIssuer, email: "" }));
   assert.throws(() => documents.parseIssuer({ ...brandOnlyIssuer, accountName: "" }));
 
+  const setFont = context.mock.method(PDFDocument.prototype, "font");
   const pdf = await documents.loadDocumentPdf(brandOnlyDocument.id);
+  const fonts = setFont.mock.calls.map((call) => call.arguments[0]);
+  assert.equal(fonts.length, 1);
+  assert.match(String(fonts[0]), /ZenKakuGothicNew-Regular\.ttf$/);
   const text = await readPdfText(pdf.buffer);
   assert.match(text, /Harmony Palette/);
   assert.match(text, /owner@example\.invalid/);
   assert.match(text, /テスト口座名義/);
   assert.doesNotMatch(text, /運営 太郎|大分県速見郡|登録番号|うち消費税/);
+});
+
+test("distinguishes a missing document from a PDF generation failure", async () => {
+  await assert.rejects(documents.loadDocumentPdf("missing-document"), documents.AdvertisingDocumentNotFound);
 });

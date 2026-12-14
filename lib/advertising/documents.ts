@@ -7,6 +7,7 @@ import { adDb, checked } from "./repository";
 import { mailEnvelope, mailHtml } from "./mail";
 
 export const documentNames = { quote: "見積書", invoice: "請求書", receipt: "領収書" } as const;
+export class AdvertisingDocumentNotFound extends AdvertisingInputError {}
 type DocumentKind = keyof typeof documentNames;
 const issuerFields = { business: "事業者名", issuer: "発行者名", address: "住所", email: "メールアドレス", phone: "電話番号",
   bank: "銀行", branch: "支店", accountType: "口座種別", account: "口座番号", accountName: "口座名義" } as const;
@@ -75,7 +76,10 @@ export async function issueDocument({ contract, kind, replaces, correction, requ
 
 function formatNumber(doc: DocumentRow) { return "HP-" + doc.kind.toUpperCase() + "-" + String(doc.number).padStart(6, "0"); }
 async function readDocument(id: string) {
-  return checked(await adDb().from("advertising_documents").select("*").eq("id", id).single()) as DocumentRow;
+  const result = await adDb().from("advertising_documents").select("*").eq("id", id).maybeSingle();
+  if (result.error) throw new Error("advertising_document_read_failed");
+  if (!result.data) throw new AdvertisingDocumentNotFound("書類が見つかりませんでした。");
+  return result.data as DocumentRow;
 }
 
 export async function loadDocumentPdf(id: string) {
@@ -83,14 +87,15 @@ export async function loadDocumentPdf(id: string) {
   const data = source.snapshot;
   const issuer = data.issuer;
   const label = documentNames[source.kind];
-  const doc = new PDFDocument({ size: "A4", margin: 55, info: { Title: label + " " + formatNumber(source), Author: issuer.business } });
+  const font = join(process.cwd(), "assets", "advertising", "ZenKakuGothicNew-Regular.ttf");
+  // PDFKit loads a font in its constructor. Use the traced Japanese font from the start.
+  const doc = new PDFDocument({ size: "A4", margin: 55, font, info: { Title: label + " " + formatNumber(source), Author: issuer.business } });
   const output = new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  doc.font(join(process.cwd(), "assets", "advertising", "ZenKakuGothicNew-Regular.ttf"));
   doc.fillColor("#372637").fontSize(25).text(label, { align: "center" }).moveDown();
   doc.fontSize(11).text(formatNumber(source), { align: "right" }).text("発行日 " + jstDay(new Date(source.issued_at)), { align: "right" }).moveDown();
   doc.fontSize(16).text(data.advertiser.name + " 御中").fontSize(10);
