@@ -10,13 +10,16 @@ export const documentNames = { quote: "見積書", invoice: "請求書", receipt
 type DocumentKind = keyof typeof documentNames;
 const issuerFields = { business: "事業者名", issuer: "発行者名", address: "住所", email: "メールアドレス", phone: "電話番号",
   bank: "銀行", branch: "支店", accountType: "口座種別", account: "口座番号", accountName: "口座名義" } as const;
+const optionalIssuerFields = new Set(["issuer", "address", "phone"]);
 export type Issuer = Record<keyof typeof issuerFields, string> & { confirmed: boolean; registered: boolean; registration: string; taxMode: string };
 
 export function parseIssuer(value: unknown): Issuer {
   const data = input(value);
   const confirmed = data.confirmed === true;
   const registered = data.registered === true;
-  const fields = Object.fromEntries(Object.keys(issuerFields).map((key) => [key, string(data[key], key === "address" ? 150 : 90, confirmed)])) as Record<keyof typeof issuerFields, string>;
+  const fields = Object.fromEntries(Object.keys(issuerFields).map((key) => [
+    key, string(data[key], key === "address" ? 150 : 90, confirmed && !optionalIssuerFields.has(key)),
+  ])) as Record<keyof typeof issuerFields, string>;
   if (fields.email) email(fields.email);
   const registration = string(data.registration, 14, registered);
   if (registered && !/^T[0-9]{13}$/.test(registration)) throw new AdvertisingInputError("登録番号を確認してください。");
@@ -105,7 +108,9 @@ export async function loadDocumentPdf(id: string) {
   if (source.kind === "invoice") doc.text("お支払い期限 " + data.due);
   if (source.kind === "receipt") doc.text("入金確認日 " + data.received + " ／ 入金額 " + yen(data.paid));
   if (source.replaces) doc.text(source.correction ? "訂正理由 " + source.correction : "再発行");
-  doc.moveDown().text(issuer.business + " " + issuer.issuer).text(issuer.address).text(issuer.email + "  " + issuer.phone);
+  doc.moveDown().text([issuer.business, issuer.issuer].filter(Boolean).join(" "));
+  if (issuer.address) doc.text(issuer.address);
+  doc.text([issuer.email, issuer.phone].filter(Boolean).join("  "));
   if (issuer.registered) doc.text("登録番号 " + issuer.registration);
   if (source.kind !== "receipt") doc.moveDown().text("お振込先").text(issuer.bank + " " + issuer.branch + " " + issuer.accountType + " " + issuer.account).text(issuer.accountName);
   doc.end();

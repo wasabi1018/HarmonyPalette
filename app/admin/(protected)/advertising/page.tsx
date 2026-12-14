@@ -378,7 +378,7 @@ async function Settings() {
         </Panel>)}
     </Panel>
     <Panel title="書類発行者情報・振込先"><AdminAdForm action="issuer-save" className={grid}>
-      {([["business","事業者名"],["issuer","発行者名"],["address","事業者住所"],["email","メール"],["phone","電話"],["bank","銀行"],["branch","支店"],["accountType","口座種別"],["account","口座番号"],["accountName","口座名義"],["registration","インボイス登録番号"]] as const).map(([key,label]) =>
+      {([["business","発行者表示名（屋号可）"],["issuer","担当者名（任意）"],["address","住所（任意）"],["email","連絡先メール"],["phone","電話（任意）"],["bank","銀行"],["branch","支店"],["accountType","口座種別"],["account","口座番号"],["accountName","口座名義（銀行の登録名）"],["registration","インボイス登録番号"]] as const).map(([key,label]) =>
         <TextField key={key} name={key} label={label} value={issuer[key]} />)}
       <SelectField name="taxMode" label="税込額から税額を算出する際の端数処理" value={issuer.taxMode} empty="未確定" options={[["round","四捨五入"],["floor","切り捨て"],["ceil","切り上げ"]]} />
       <Flag name="registered" label="適格請求書発行事業者として登録済み" value={issuer.registered} />
