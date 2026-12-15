@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from "htmlparser2";
 import type { ImportPreview, ImportedScheduleCandidate, SourceDocument } from "@/lib/official-import/types";
 import { canonicalCharacters } from "@/lib/official-import/character-name-normalizer";
 import { buildExternalKey, normalizeSpace, normalizeTime, sha256 } from "@/lib/official-import/utils";
@@ -13,7 +14,7 @@ const ROOMS: Record<string, string> = {
   s: "ファンスタジオ103号室",
 };
 
-type FanStudioImage = { prefix: string; monthDay: string; url: string };
+type FanStudioImage = { date: string; prefix: string; url: string };
 
 type DetectedImageRow = {
   top: number;
@@ -148,13 +149,31 @@ function dateRange(from: string, to: string) {
   return dates;
 }
 
-function discoverImages(html: string): FanStudioImage[] {
-  const images: FanStudioImage[] = [];
-  const pattern = /id=["']statusPup([a-z]+)(\d{4})["'][\s\S]{0,1200}?<img[^>]+src=["']([^"']+)["']/gi;
-  for (const match of html.matchAll(pattern)) {
-    images.push({ prefix: match[1].slice(0, 1), monthDay: match[2], url: new URL(match[3], FUN_STUDIO_URL).toString() });
+export function discoverFanStudioImages(html: string, dates: string[]): FanStudioImage[] {
+  const datesByMonthDay = new Map(dates.map((date) => [date.slice(5).replace("-", ""), date]));
+  const datesByYearMonthDay = new Map(dates.map((date) => [date.slice(2).replaceAll("-", ""), date]));
+  const nodes = parseDocument(html).children;
+  const linkedPopups = new Set(DomUtils.getElementsByTagName("a", nodes).map((link) => link.attribs.href));
+  const images = new Map<string, FanStudioImage>();
+
+  for (const popup of DomUtils.getElementsByTagName("div", nodes)) {
+    const id = popup.attribs.id;
+    const match = id?.match(/^statusPup([a-z]+)([0-9]{4}(?:[0-9]{2})?)$/i);
+    if (!match || !linkedPopups.has("#" + id)) continue;
+
+    const prefix = match[1][0].toLowerCase();
+    const dateCode = match[2];
+    const hasYear = dateCode.length === 6;
+    const date = (hasYear ? datesByYearMonthDay : datesByMonthDay).get(dateCode);
+    if (!date) continue;
+
+    const key = date + ":" + prefix;
+    if (!hasYear && images.has(key)) continue;
+    const src = DomUtils.getElementsByTagName("img", popup.children, true, 1)[0]?.attribs.src;
+    if (src) images.set(key, { date, prefix, url: new URL(src, FUN_STUDIO_URL).toString() });
   }
-  return images;
+
+  return [...images.values()];
 }
 
 function parseOcrRows(text: string) {
@@ -199,8 +218,7 @@ async function importFanStudioSchedulesForDateList(
   }];
   const warnings: string[] = [];
   const schedules: ImportedScheduleCandidate[] = [];
-  const datesByMonthDay = new Map(dates.map((date) => [date.slice(5).replace("-", ""), date]));
-  const targets = discoverImages(html).filter((image) => datesByMonthDay.has(image.monthDay));
+  const targets = discoverFanStudioImages(html, dates);
   if (targets.length === 0) {
     warnings.push("指定期間のファンスタジオ予定表画像が見つかりませんでした。");
     return { schedules, documents, warnings };
@@ -219,8 +237,7 @@ async function importFanStudioSchedulesForDateList(
 
   try {
     for (const target of targets) {
-      const date = datesByMonthDay.get(target.monthDay);
-      if (!date) continue;
+      const { date } = target;
       const imageResponse = await fetch(target.url, { headers: { "user-agent": USER_AGENT }, cache: "no-store" });
       if (!imageResponse.ok) {
         warnings.push(`${date} ${ROOMS[target.prefix] || target.prefix}: 画像を取得できませんでした。`);
