@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   const { data: campaigns, error } = await campaignQuery;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   let deliveryQuery = db.from("instagram_dm_deliveries")
-    .select("id,campaign_id,status,comment_id,created_at,last_error,follow_status,comment_reply_status,comment_reply_last_error")
+    .select("id,campaign_id,status,comment_id,created_at,last_error,comment_reply_status,comment_reply_last_error")
     .order("created_at", { ascending: false }).limit(100);
   if (campaignId) deliveryQuery = deliveryQuery.eq("campaign_id", campaignId);
   const { data: deliveries, error: deliveryError } = await deliveryQuery;

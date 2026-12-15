@@ -6,6 +6,13 @@ export type DeliveryStatus =
 export type CommentReplyStatus = "not_ready" | "pending" | "sent" | "failed" | "needs_review";
 
 export const INSTAGRAM_COMMENT_REPLY = "コメントありがとうございます🎀\nDMに案内を送りました♡";
+export const PRIVATE_REPLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const FOLLOW_UP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function isWithinSendWindow(timestamp: string | null, windowMs: number, now = Date.now()) {
+  const elapsed = timestamp ? now - Date.parse(timestamp) : NaN;
+  return elapsed >= 0 && elapsed < windowMs;
+}
 
 export function statusAfterTextSent(commentReplyStatus: CommentReplyStatus): "complete" | "pending_reply" {
   return commentReplyStatus === "not_ready" ? "pending_reply" : "complete";
@@ -35,9 +42,9 @@ export type Delivery = {
   commenter_id: string;
   comment_text: string;
   status: DeliveryStatus;
-  follow_status: "following" | "not_following" | "unknown" | null;
+  requested_at: string | null;
+  requires_manual_review: boolean;
   intro_message_id: string | null;
-  follow_message_id: string | null;
   image_message_id: string | null;
   text_message_id: string | null;
   comment_reply_id: string | null;
@@ -45,10 +52,6 @@ export type Delivery = {
   comment_reply_attempt_count: number;
   attempt_count: number;
 };
-
-export function followDecision(status: "following" | "not_following" | "unknown") {
-  return status === "not_following" ? "awaiting_follow" as const : "pending_image" as const;
-}
 
 export function normalizeComment(value: string) {
   return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\s+/g, "");
@@ -66,14 +69,14 @@ export function matchAsset(comment: string, assets: Asset[]): Asset | null {
   return winners.size === 1 ? matches.find((match) => match.length === longest)!.asset : null;
 }
 
-export function postbackPayload(action: "OPEN" | "CHECK", deliveryId: string) {
-  return `HPDM:${action}:${deliveryId}`;
+export function rankingRequestPayload(deliveryId: string) {
+  return `HPDM:OPEN:${deliveryId}`;
 }
 
 export function parsePostbackPayload(value: unknown) {
   if (typeof value !== "string") return null;
   const match = /^HPDM:(OPEN|CHECK):([0-9a-f]{8}-[0-9a-f-]{27,})$/i.exec(value);
-  return match ? { action: match[1] as "OPEN" | "CHECK", deliveryId: match[2] } : null;
+  return match ? { action: match[1].toUpperCase() as "OPEN" | "CHECK", deliveryId: match[2] } : null;
 }
 
 type RecordLike = Record<string, unknown>;
@@ -86,7 +89,7 @@ function nonemptyString(value: unknown) {
 
 export type InstagramEvent =
   | { type: "comment"; commentId: string; commenterId: string; mediaId: string; text: string }
-  | { type: "postback"; senderId: string; deliveryId: string; action: "OPEN" | "CHECK" };
+  | { type: "postback"; senderId: string; deliveryId: string; action: "OPEN" | "CHECK"; requestedAt: string | null };
 
 export function parseInstagramEvents(body: unknown, accountId?: string): InstagramEvent[] {
   const root = record(body);
@@ -120,7 +123,12 @@ export function parseInstagramEvents(body: unknown, accountId?: string): Instagr
       const payload = parsePostbackPayload(
         record(record(messaging?.message)?.quick_reply)?.payload ?? record(messaging?.postback)?.payload,
       );
-      if (senderId && payload) events.push({ type: "postback", senderId, ...payload });
+      if (senderId && payload) {
+        const timestamp = messaging?.timestamp;
+        const requestedAt = typeof timestamp === "number" && Number.isSafeInteger(timestamp)
+          && timestamp > 0 && timestamp <= Date.now() ? new Date(timestamp).toISOString() : null;
+        events.push({ type: "postback", senderId, requestedAt, ...payload });
+      }
     }
   }
   return events;

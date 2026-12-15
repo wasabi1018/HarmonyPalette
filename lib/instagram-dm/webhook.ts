@@ -34,17 +34,13 @@ export async function persistInstagramEvent(event: InstagramEvent) {
     return;
   }
 
-  const { data: delivery, error: readError } = await db.from("instagram_dm_deliveries")
-    .select("id,status,commenter_id")
-    .eq("id", event.deliveryId)
-    .maybeSingle();
-  if (readError) throw readError;
-  if (!delivery || delivery.commenter_id !== event.senderId) return;
+  // Both buttons express a request for the ranking. CHECK is only used by previously sent DMs.
   const expected = event.action === "OPEN" ? "awaiting_tap" : "awaiting_follow";
-  if (delivery.status !== expected) return;
+  const now = new Date().toISOString();
   const { error } = await db.from("instagram_dm_deliveries")
-    .update({ status: "pending_check", next_attempt_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq("id", delivery.id)
+    .update({ status: "pending_image", requested_at: event.requestedAt, next_attempt_at: now, updated_at: now })
+    .eq("id", event.deliveryId)
+    .eq("commenter_id", event.senderId)
     .eq("status", expected);
   if (error) throw error;
 }

@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       eyebrow="PRIVACY POLICY"
       title="プライバシーポリシー"
       description="安心してご利用いただくために、当サイトで取り扱う情報と外部サービスについてご案内します。"
-      updatedAt="2026年11月30日"
+      updatedAt="2026年12月15日"
     >
       <p>
         Harmony Palette（以下「当サイト」）は、利用者のプライバシーを尊重し、
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
       <h2>Instagramコメント連動DMについて</h2>
       <p>
         対象のInstagram投稿にコメントした場合、コメントに応じた画像と案内文を送信するため、
-        コメントID・内容、Instagramアカウントの識別子、フォロー状況の判定、
+        コメントID・内容、Instagramアカウントの識別子、
         DMやコメント返信の送信ID・処理状況、処理日時やエラー情報を取得・保存する場合があります。
         これらの情報は、キーワードの判定、DMの送信、重複送信の防止、障害への対応に使用します。
         Instagramのパスワードは取得しません。
@@ -123,6 +123,7 @@ export default function PrivacyPage() {
       <p>
         当サイトが保存したInstagramコメント連動DMに関するデータの削除を希望する場合は、
         <a href="/data-deletion">ユーザーデータの削除手順</a>をご確認ください。
+        旧方式で取得したフォロー状況の判定も、保存されている場合は削除依頼の対象です。
       </p>
 
       <h2>本ポリシーの変更</h2>

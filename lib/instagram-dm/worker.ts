@@ -1,13 +1,17 @@
 import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
-import { followDecision, statusAfterTextSent, type Asset, type Campaign, type CommentReplyStatus, type Delivery, type DeliveryStatus } from "@/lib/instagram-dm/domain";
 import {
-  checkFollowing, MetaApiError, replyToComment, sendFollowPrompt,
+  FOLLOW_UP_WINDOW_MS, PRIVATE_REPLY_WINDOW_MS, isWithinSendWindow, statusAfterTextSent,
+  type Asset, type Campaign, type CommentReplyStatus, type Delivery, type DeliveryStatus,
+} from "@/lib/instagram-dm/domain";
+import {
+  MetaApiError, readCommentTimestamp, replyToComment,
   sendImage, sendIntro, sendText,
 } from "@/lib/instagram-dm/meta";
 
 type DeliveryPatch = Partial<Delivery> & { last_error?: string | null; next_attempt_at?: string; lease_until?: string | null; updated_at?: string; comment_reply_next_attempt_at?: string; comment_reply_lease_until?: string | null; comment_reply_last_error?: string | null };
+const MANUAL_REVIEW_REASON = "旧配信のため、手動DMの送信履歴と照合してください。";
 
 class DeliveryStateError extends Error {
   constructor(message: string) { super(message); }
@@ -48,7 +52,16 @@ async function processDelivery(initial: Delivery) {
     return;
   }
   const status = initial.status;
+  if (initial.requires_manual_review !== false || status === "pending_check") {
+    await updateDelivery(initial.id, status, { status: "needs_review", last_error: MANUAL_REVIEW_REASON });
+    return;
+  }
   if (status === "pending_intro") {
+    const commentedAt = await readCommentTimestamp(initial.comment_id);
+    if (!isWithinSendWindow(commentedAt, PRIVATE_REPLY_WINDOW_MS)) {
+      await updateDelivery(initial.id, status, { status: "failed", last_error: "コメントの作成日時を確認できないか、初回DMの7日間の送信期限を過ぎています。" });
+      return;
+    }
     const result = await sendIntro(initial.comment_id, initial.id, a.character_name);
     await updateDelivery(initial.id, status, {
       status: "awaiting_tap", intro_message_id: result.message_id, last_error: null,
@@ -56,17 +69,9 @@ async function processDelivery(initial: Delivery) {
     });
     return;
   }
-  if (status === "pending_check") {
-    const followStatus = await checkFollowing(initial.commenter_id);
-    if (followDecision(followStatus) === "awaiting_follow") {
-      const result = await sendFollowPrompt(initial.commenter_id, initial.id);
-      await updateDelivery(initial.id, status, {
-        status: "awaiting_follow", follow_status: followStatus,
-        follow_message_id: result.message_id, last_error: null,
-      });
-      return;
-    }
-    await updateDelivery(initial.id, status, { status: "pending_image", follow_status: followStatus, last_error: null });
+  if ((status === "pending_image" || status === "pending_text")
+    && !isWithinSendWindow(initial.requested_at, FOLLOW_UP_WINDOW_MS)) {
+    await updateDelivery(initial.id, status, { status: "failed", last_error: "受け取り操作の時刻を確認できないか、追加DMの24時間の送信期限を過ぎています。" });
     return;
   }
   if (status === "pending_image") {
@@ -104,6 +109,10 @@ async function processCommentReply(initial: Delivery) {
   }
   if (initial.comment_reply_id) {
     await updateCommentReply(initial.id, { comment_reply_status: "sent", comment_reply_last_error: null });
+    return;
+  }
+  if (initial.requires_manual_review !== false) {
+    await updateCommentReply(initial.id, { comment_reply_status: "needs_review", comment_reply_last_error: MANUAL_REVIEW_REASON });
     return;
   }
   const result = await replyToComment(initial.comment_id);

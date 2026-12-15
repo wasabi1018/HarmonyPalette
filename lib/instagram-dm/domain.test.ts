@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { followDecision, INSTAGRAM_COMMENT_REPLY, matchAsset, parseInstagramEvents, parsePostbackPayload, statusAfterTextSent, type Asset } from "./domain";
+import {
+  FOLLOW_UP_WINDOW_MS, PRIVATE_REPLY_WINDOW_MS, INSTAGRAM_COMMENT_REPLY, isWithinSendWindow,
+  matchAsset, parseInstagramEvents, parsePostbackPayload, rankingRequestPayload, statusAfterTextSent, type Asset,
+} from "./domain";
 
 const kuromi: Asset = {
   id: "kuromi", campaign_id: "one", character_name: "クロミ",
@@ -22,10 +25,15 @@ test("ambiguous equal-length keywords are not sent automatically", () => {
   assert.equal(matchAsset("クロミ", [kuromi, other]), null);
 });
 
-test("unknown follow result sends the image, explicit nonfollow waits", () => {
-  assert.equal(followDecision("following"), "pending_image");
-  assert.equal(followDecision("unknown"), "pending_image");
-  assert.equal(followDecision("not_following"), "awaiting_follow");
+test("both messaging windows reject missing, invalid, future and expired timestamps", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  for (const windowMs of [PRIVATE_REPLY_WINDOW_MS, FOLLOW_UP_WINDOW_MS]) {
+    assert.equal(isWithinSendWindow(new Date(now - windowMs + 1).toISOString(), windowMs, now), true);
+    assert.equal(isWithinSendWindow(new Date(now - windowMs).toISOString(), windowMs, now), false);
+    assert.equal(isWithinSendWindow(new Date(now + 1).toISOString(), windowMs, now), false);
+    assert.equal(isWithinSendWindow("invalid", windowMs, now), false);
+    assert.equal(isWithinSendWindow(null, windowMs, now), false);
+  }
 });
 
 test("public reply thanks the commenter and points to the initial DM", () => {
@@ -41,20 +49,22 @@ test("new deliveries complete after the DM text without waiting for the independ
 });
 
 test("comment and button events are parsed from a signed webhook body", () => {
+  const deliveryId = "123e4567-e89b-12d3-a456-426614174000";
+  const requestedAt = new Date(Date.now() - 1000).toISOString();
   const events = parseInstagramEvents({
     object: "instagram",
     entry: [{
       changes: [{ field: "comments", value: {
         id: "comment-1", from: { id: "user-1" }, media: { id: "reel-1" }, text: "クロミ",
       } }],
-      messaging: [{ sender: { id: "user-1" }, postback: {
-        payload: "HPDM:OPEN:123e4567-e89b-12d3-a456-426614174000",
+      messaging: [{ sender: { id: "user-1" }, timestamp: Date.parse(requestedAt), postback: {
+        payload: rankingRequestPayload(deliveryId),
       } }],
     }],
   });
   assert.deepEqual(events, [
     { type: "comment", commentId: "comment-1", commenterId: "user-1", mediaId: "reel-1", text: "クロミ" },
-    { type: "postback", senderId: "user-1", action: "OPEN", deliveryId: "123e4567-e89b-12d3-a456-426614174000" },
+    { type: "postback", senderId: "user-1", action: "OPEN", deliveryId, requestedAt },
   ]);
   assert.equal(parsePostbackPayload("HPDM:OPEN:invalid"), null);
 });
@@ -71,7 +81,7 @@ test("own-account replies and events for another account are ignored", () => {
   assert.deepEqual(parseInstagramEvents(body, "different-account"), []);
 });
 
-test("a follow-confirmation quick reply resumes the same delivery", () => {
+test("a legacy confirmation is still recognized without guessing a missing response time", () => {
   const events = parseInstagramEvents({ object: "instagram", entry: [{
     id: "our-account",
     messaging: [{ sender: { id: "fan" }, message: {
@@ -79,6 +89,6 @@ test("a follow-confirmation quick reply resumes the same delivery", () => {
     } }],
   }] }, "our-account");
   assert.deepEqual(events, [{
-    type: "postback", senderId: "fan", action: "CHECK", deliveryId: "123e4567-e89b-12d3-a456-426614174000",
+    type: "postback", senderId: "fan", action: "CHECK", deliveryId: "123e4567-e89b-12d3-a456-426614174000", requestedAt: null,
   }]);
 });

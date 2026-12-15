@@ -1,6 +1,6 @@
 import "server-only";
 
-import { INSTAGRAM_COMMENT_REPLY, postbackPayload } from "@/lib/instagram-dm/domain";
+import { INSTAGRAM_COMMENT_REPLY, rankingRequestPayload } from "@/lib/instagram-dm/domain";
 import { findInstagramReelMedia, type InstagramMediaPage } from "@/lib/instagram-dm/reel";
 
 export function getMetaConfig() {
@@ -9,10 +9,9 @@ export function getMetaConfig() {
   const appSecret = process.env.INSTAGRAM_APP_SECRET;
   const verifyToken = process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN;
   const graphVersion = process.env.INSTAGRAM_GRAPH_VERSION;
-  const username = process.env.INSTAGRAM_USERNAME;
-  if (!accountId || !token || !appSecret || !verifyToken || !graphVersion || !username) return null;
-  if (!/^v\d+\.\d+$/.test(graphVersion) || !/^\w[\w.]*$/.test(username)) return null;
-  return { accountId, token, appSecret, verifyToken, graphVersion, username };
+  if (!accountId || !token || !appSecret || !verifyToken || !graphVersion) return null;
+  if (!/^v\d+\.\d+$/.test(graphVersion)) return null;
+  return { accountId, token, appSecret, verifyToken, graphVersion };
 }
 
 export class MetaApiError extends Error {
@@ -84,40 +83,15 @@ export async function sendIntro(commentId: string, deliveryId: string, character
       payload: {
         template_type: "button",
         text: `${characterName}のおすすめ日ランキングをご用意しました。受け取るには下のボタンを押してください。`,
-        buttons: [{ type: "postback", title: "ランキングを受け取る", payload: postbackPayload("OPEN", deliveryId) }],
+        buttons: [{ type: "postback", title: "ランキングを受け取る", payload: rankingRequestPayload(deliveryId) }],
       },
     },
   });
 }
 
-export async function sendFollowPrompt(userId: string, deliveryId: string) {
-  const config = getMetaConfig();
-  if (!config) throw new MetaApiError("Instagramの環境変数が不足しています。", 503);
-  return sendMessage({ id: userId }, {
-    attachment: {
-      type: "template",
-      payload: {
-        template_type: "generic",
-        elements: [{
-          title: "フォロー後にランキングを受け取れます",
-          subtitle: "フォローしてから「フォローしました」を押してください。",
-          buttons: [
-            { type: "web_url", title: "プロフィールを開く", url: `https://www.instagram.com/${config.username}/` },
-            { type: "postback", title: "フォローしました", payload: postbackPayload("CHECK", deliveryId) },
-          ],
-        }],
-      },
-    },
-  });
-}
-
-export async function checkFollowing(userId: string): Promise<"following" | "not_following" | "unknown"> {
-  const result = await metaRequest<{ is_user_follow_business?: boolean }>(
-    `${encodeURIComponent(userId)}?fields=is_user_follow_business`,
-  ).catch(() => null);
-  if (result?.is_user_follow_business === true) return "following";
-  if (result?.is_user_follow_business === false) return "not_following";
-  return "unknown";
+export async function readCommentTimestamp(commentId: string) {
+  const result = await metaRequest<{ timestamp?: string }>(`${encodeURIComponent(commentId)}?fields=timestamp`);
+  return result.timestamp ?? null;
 }
 
 export async function sendImage(userId: string, url: string) {
