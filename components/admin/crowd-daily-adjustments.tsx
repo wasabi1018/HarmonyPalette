@@ -118,7 +118,7 @@ export function CrowdDailyAdjustments({
         </button>
       </div>
       <p className="mb-3 mt-3 text-xs leading-6 text-ink/50">同じ調整を複数日にまとめて設定できます。編集する項目を選ぶと開きます。</p>
-      <p className="mb-4 text-xs leading-6 text-ink/50">当日の日別調整も公開時に反映されます。過ぎた日の予想は書き換えません。休園日を最優先し、その次に固定レベルを優先します。理由は公開されます。内部メモは管理画面のみです。</p>
+      <p className="mb-4 text-xs leading-6 text-ink/50">当日の日別調整も公開時に反映されます。過ぎた日の混雑度は保持します。休園日を最優先し、その次に固定レベルを優先します。理由の公開範囲は調整ごとに設定できます。</p>
       {!groups.length && <p className="rounded-xl bg-pink/[.03] p-4 text-xs leading-6 text-ink/55">日別調整はまだありません。「新規追加」から登録できます。</p>}
       <div className="space-y-2">
         {groups.map((group) => {
@@ -143,6 +143,7 @@ export function CrowdDailyAdjustments({
                     {values.points > 0 ? "+" : ""}{values.points || 0}点
                     {values.level && ` ・ ${LEVEL_LABELS[values.level]}に固定`}
                     {values.weather && ` ・ ${weatherLabels[values.weather]}`}
+                    {" ・ "}{values.publishReason === false ? "理由は非公開" : "理由を公開"}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-pink">
@@ -171,9 +172,21 @@ export function CrowdDailyAdjustments({
                       </label>
                     </div>
                   </div>
-                  <label className="block text-xs leading-6 text-ink/65">調整理由（公開・必須）
-                    <input className={field} maxLength={120} required value={values.reason} onChange={(event) => changeValues({ reason: event.target.value })} />
-                  </label>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                    <label className="block text-xs leading-6 text-ink/65">調整理由（必須）
+                      <input className={field} maxLength={120} required value={values.reason} onChange={(event) => changeValues({ reason: event.target.value })} />
+                    </label>
+                    <label className="block text-xs leading-6 text-ink/65">理由の公開設定
+                      <select
+                        className={field}
+                        value={values.publishReason === false ? "private" : "public"}
+                        onChange={(event) => changeValues({ publishReason: event.target.value === "public" })}
+                      >
+                        <option value="public">公開する</option>
+                        <option value="private">非公開にする</option>
+                      </select>
+                    </label>
+                  </div>
                   <label className="block text-xs leading-6 text-ink/65">内部メモ（非公開）
                     <input className={field} maxLength={500} value={values.note} onChange={(event) => changeValues({ note: event.target.value })} />
                   </label>

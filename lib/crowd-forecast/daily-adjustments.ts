@@ -6,8 +6,7 @@ export type DailyAdjustment = {
   values: Omit<Override, "date">;
 };
 
-// Keep the stored/API format date-based. Include private notes when grouping so
-// visually similar adjustments never overwrite different internal information.
+// Keep adjustments with different reason visibility or private notes separate.
 export function groupDailyAdjustments(overrides: Override[]): DailyAdjustment[] {
   const groups = new Map<string, DailyAdjustment>();
   for (const [index, { date, ...values }] of overrides.entries()) {
@@ -16,6 +15,7 @@ export function groupDailyAdjustments(overrides: Override[]): DailyAdjustment[] 
       values.level,
       values.weather,
       values.reason,
+      values.publishReason ?? true,
       values.note,
     ]);
     const existing = groups.get(key);

@@ -143,6 +143,28 @@ async function prepareMonth(
   if (savedTodayWeather) weather[today] = savedTodayWeather;
   else delete weather[today];
   const calculated = mergeForUpdate(state, inputs, weather, now, recalculateToday);
+  // A visibility change can also update the reason on an already frozen day.
+  const previousAdjustments = new Map(previousConfig.overrides.map((item) => [item.date, item]));
+  for (const item of config.overrides) {
+    if (item.date >= today || !item.date.startsWith(month)) continue;
+    const day = calculated.days[item.date];
+    const previous = previousAdjustments.get(item.date);
+    if (!day || !previous || (previous.publishReason ?? true) === (item.publishReason ?? true))
+      continue;
+
+    const oldReason = day.publicAdjustmentReason === undefined && previous.publishReason !== false
+      ? previous.reason
+      : day.publicAdjustmentReason;
+    const publicAdjustmentReason = item.publishReason === false ? null : item.reason;
+    const topics = oldReason && day.topics.at(-1) === oldReason
+      ? day.topics.slice(0, -1)
+      : day.topics;
+    calculated.days[item.date] = {
+      ...day,
+      publicAdjustmentReason,
+      topics: publicAdjustmentReason ? [...topics, publicAdjustmentReason] : topics,
+    };
+  }
   const days = Object.values(calculated.days)
     .filter((day) => day.input.date.startsWith(month))
     .sort((a, b) => a.input.date.localeCompare(b.input.date));

@@ -304,6 +304,7 @@ test("翌月の下書き保存・定期更新・プレビューを経て、明�
   authorized = true;
   const c = structuredClone(DEFAULT_CONFIG);
   c.months = 1;
+  const privateDate = addDays(nextMonthFirst, 1);
   c.overrides = [
     {
       date: nextMonthFirst,
@@ -312,6 +313,15 @@ test("翌月の下書き保存・定期更新・プレビューを経て、明�
       weather: "",
       reason: "公開する調整理由",
       note: "SECRET_INTERNAL",
+    },
+    {
+      date: privateDate,
+      points: 0,
+      level: "busy",
+      weather: "",
+      reason: "SECRET_PRIVATE_REASON",
+      publishReason: false,
+      note: "",
     },
   ];
   const state = emptyState();
@@ -349,6 +359,8 @@ test("翌月の下書き保存・定期更新・プレビューを経て、明�
   const preview = await getPreview();
   assert.equal(preview.days[0].input.date, nextMonthFirst);
   assert.ok(preview.days[0].topics.includes("公開する調整理由"));
+  assert.equal(preview.days[1].level, "busy");
+  assert.doesNotMatch(JSON.stringify(preview.days), /SECRET_PRIVATE_REASON/);
   assert.deepEqual((await (await publicRead()).json()).months, [currentMonth]);
 
   nextMonthOpening = "12:00:00";
@@ -365,7 +377,8 @@ test("翌月の下書き保存・定期更新・プレビューを経て、明�
   assert.deepEqual(result.months, [currentMonth, nextMonth]);
   assert.equal(result.days.find((day: { date: string }) => day.date === nextMonthFirst).opening, "12:00");
   assert.match(JSON.stringify(result), /公開する調整理由/);
-  assert.doesNotMatch(JSON.stringify(result), /score|factor|basic|SECRET_INTERNAL|draft|review/);
+  assert.equal(result.days.find((day: { date: string }) => day.date === privateDate).level, "busy");
+  assert.doesNotMatch(JSON.stringify(result), /score|factor|basic|SECRET_INTERNAL|SECRET_PRIVATE_REASON|draft|review/);
   const published = (await repository.readForecast()).state;
   assert.deepEqual(published.days[today], afterRefresh.state.days[today]);
   assert.equal(published.publishedMonths[currentMonth], null);
@@ -383,6 +396,40 @@ test("翌月の下書き保存・定期更新・プレビューを経て、明�
     refresh.mock.restore();
   }
 });
+test("当月の過去日でも公開設定だけを切り替え、混雑度とほかのトピックスを保持する", async () => {
+  const at = new Date("2026-12-16T10:00:00+09:00");
+  const month = "2026-12", date = "2026-12-12";
+  const state = emptyState();
+  const reason = "既存の調整理由";
+  state.config.overrides = [{ date, points: 0, level: "busy", weather: "", reason, note: "" }];
+  const input: DayInput = {
+    date, status: "open", opening: "10:00", closing: "17:00",
+    schedule: "published", fan: "published", slots: 0, rooms: [],
+    baselineDensities: [], birthdays: [{ id: "fixture", name: "テスト" }],
+  };
+  const original = calculate(input, state.config, state.holidays, null, at);
+  delete original.publicAdjustmentReason;
+  state.days[date] = original;
+  await client.rpc("crowd_forecast_write", { p_revision: 0, p_payload: state, p_token: null });
+  const readDay = async () => (await repository.readPublicForecast(at)).days.find((day) => day.date === date);
+  assert.deepEqual((await readDay())?.topics, ["テストのお誕生日", reason]);
+
+  const config = structuredClone(state.config);
+  config.overrides[0].publishReason = false;
+  const preview = await repository.previewConfig(config, 1, month, at);
+  assert.deepEqual(preview.days.find((day) => day.input.date === date)?.topics, ["テストのお誕生日"]);
+  assert.ok((await readDay())?.topics.includes(reason));
+  await repository.publishMonth(config, 1, month, preview.review, at);
+  const hidden = await readDay();
+  assert.equal(hidden?.level, original.level);
+  assert.deepEqual(hidden?.topics, ["テストのお誕生日"]);
+  assert.equal(hidden?.updatedAt, original.updatedAt);
+
+  config.overrides[0].publishReason = true;
+  await reviewAndPublish(config, 2, month, at);
+  assert.deepEqual((await readDay())?.topics, original.topics);
+});
+
 test("保存済みの当日調整も再保存で公開へ反映し、変更・削除後も定期更新と通常保存は当日を固定", async () => {
   authorized = true;
   const state = emptyState(),

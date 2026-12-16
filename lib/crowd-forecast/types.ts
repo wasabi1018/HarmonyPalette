@@ -40,6 +40,8 @@ export type Override = {
   points: number;
   level: CrowdLevel | "";
   reason: string;
+  /** Existing adjustments without this setting publish their reason. */
+  publishReason?: boolean;
   note: string;
   weather: WeatherKind | "";
 };
@@ -108,6 +110,8 @@ export type SavedDay = {
   factor: number;
   breakdown: Record<string, number>;
   topics: string[];
+  /** Identifies the adjustment reason in topics when updating a saved day. */
+  publicAdjustmentReason?: string | null;
   threeRooms: boolean;
 };
 export type ForecastState = {

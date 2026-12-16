@@ -44,6 +44,27 @@ test("月跨ぎの複数日編集・選択解除・グループ削除を日付�
   assert.deepEqual(groupDailyAdjustments(config.overrides)[0].dates, groups[0].dates);
 });
 
+test("従来の公開理由と明示的な公開はまとめ、非公開の理由は別の調整として保存する", () => {
+  const groups = groupDailyAdjustments([
+    adjustment("2026-11-01"),
+    adjustment("2026-11-02", { publishReason: true }),
+    adjustment("2026-11-03", { publishReason: false }),
+  ]);
+  assert.deepEqual(groups.map(({ dates }) => dates), [
+    ["2026-11-01", "2026-11-02"],
+    ["2026-11-03"],
+  ]);
+  const overrides = expandDailyAdjustments(groups);
+  const config = validateConfig({ ...structuredClone(DEFAULT_CONFIG), overrides });
+  assert.deepEqual(config.overrides.map((item: Override) => item.publishReason ?? true), [
+    true, true, false,
+  ]);
+  assert.throws(() => validateConfig({
+    ...structuredClone(DEFAULT_CONFIG),
+    overrides: [{ ...overrides[2], publishReason: "false" }],
+  }), /日別調整/);
+});
+
 test("日付未選択の新規項目や全選択解除を保存時に黙って除去しない", () => {
   const groups = groupDailyAdjustments([adjustment("2026-11-03")]);
   groups[0].dates = [];

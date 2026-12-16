@@ -180,6 +180,7 @@ export function validateConfig(value: unknown): ForecastConfig {
       typeof p.reason !== "string" ||
       !p.reason.trim() ||
       p.reason.length > 120 ||
+      (p.publishReason !== undefined && typeof p.publishReason !== "boolean") ||
       typeof p.note !== "string" ||
       p.note.length > 500
     )
@@ -362,6 +363,9 @@ export function calculate(
     input.schedule !== "published" ||
     input.fan !== "published";
   const unavailable = input.status === "unknown";
+  const publicAdjustmentReason = override?.publishReason === false
+    ? null
+    : override?.reason || null;
   return {
     provisional: input.status === "open" && missing && !override?.level,
     input,
@@ -406,8 +410,9 @@ export function calculate(
         ...(date === from ? [`${name}開始`] : []),
         ...(date === to ? [`${name}終了`] : []),
       ]),
-      ...(override?.reason ? [override.reason] : []),
+      ...(publicAdjustmentReason ? [publicAdjustmentReason] : []),
     ],
+    publicAdjustmentReason,
     threeRooms:
       input.fan === "published" &&
       input.rooms.length === 3 &&
