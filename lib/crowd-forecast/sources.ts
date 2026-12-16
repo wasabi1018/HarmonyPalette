@@ -4,15 +4,15 @@ import {
   getPublishedSchedules,
 } from "@/lib/supabase/schedule-repository";
 import { getRegisteredCharacters } from "@/lib/supabase/character-repository";
-import { addDays, datesBetween, minutes, monthRange, weekday } from "./model";
+import { addDays, datesBetween, minutes, weekday } from "./model";
 import type { DayInput, ForecastState } from "./types";
 
 export async function loadInputs(
   s: ForecastState,
-  today: string,
+  months: string[],
 ): Promise<DayInput[]> {
-  const months = monthRange(today, s.config.months),
-    first = `${months[0]}-01`;
+  if (!months.length) return [];
+  const first = `${months[0]}-01`;
   const lastMonth = months.at(-1)!;
   const to = new Date(
     Date.UTC(Number(lastMonth.slice(0, 4)), Number(lastMonth.slice(5, 7)), 0),
@@ -42,6 +42,7 @@ export async function loadInputs(
   const fanIds = new Set(fanRows.map((r) => r.id));
   const facts = new Map<string, DayInput>();
   for (const date of datesBetween(from, to)) {
+    const config = s.publishedMonths?.[date.slice(0, 7)] ?? s.config;
     const op = operations.find((o) => o.operation_date === date);
     const fan = fanRows.filter((r) => r.event_date === date);
     const slots = new Set<string>(),
@@ -53,7 +54,7 @@ export async function loadInputs(
         slots.add(`${room}:${row.start_time.slice(0, 5)}`);
       }
     }
-    const declaration = s.config.publications
+    const declaration = config.publications
       .filter((p) => p.from <= date && date <= p.to)
       .at(-1);
     facts.set(date, {
@@ -112,5 +113,5 @@ export async function loadInputs(
       if (duration > 0) input.baselineDensities.push(previous.slots / duration);
     }
   }
-  return [...facts.values()].filter((d) => d.date >= first);
+  return [...facts.values()].filter((d) => months.includes(d.date.slice(0, 7)));
 }

@@ -26,14 +26,16 @@ function dateSummary(dates: string[]) {
 
 function AdjustmentDates({
   dates,
+  initialMonth,
   reservedDates,
   onChange,
 }: {
   dates: string[];
+  initialMonth: string;
   reservedDates: Set<string>;
   onChange: (dates: string[]) => void;
 }) {
-  const [month, setMonth] = useState(() => (dates[0] || japanDay()).slice(0, 7));
+  const [month, setMonth] = useState(() => dates[0]?.slice(0, 7) ?? initialMonth);
   const first = `${month}-01`;
   const nextMonth = addDays(`${month}-28`, 4).slice(0, 7);
   const days = Number(addDays(`${nextMonth}-01`, -1).slice(8));
@@ -92,9 +94,11 @@ function AdjustmentDates({
 
 export function CrowdDailyAdjustments({
   groups,
+  initialMonth = japanDay().slice(0, 7),
   onChange,
 }: {
   groups: DailyAdjustment[];
+  initialMonth?: string;
   onChange: (groups: DailyAdjustment[]) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -114,7 +118,7 @@ export function CrowdDailyAdjustments({
         </button>
       </div>
       <p className="mb-3 mt-3 text-xs leading-6 text-ink/50">同じ調整を複数日にまとめて設定できます。編集する項目を選ぶと開きます。</p>
-      <p className="mb-4 text-xs leading-6 text-ink/50">当日の日別調整も保存時に反映されます。過ぎた日の予想は書き換えません。休園日を最優先し、その次に固定レベルを優先します。理由は公開されます。内部メモは管理画面のみです。</p>
+      <p className="mb-4 text-xs leading-6 text-ink/50">当日の日別調整も公開時に反映されます。過ぎた日の予想は書き換えません。休園日を最優先し、その次に固定レベルを優先します。理由は公開されます。内部メモは管理画面のみです。</p>
       {!groups.length && <p className="rounded-xl bg-pink/[.03] p-4 text-xs leading-6 text-ink/55">日別調整はまだありません。「新規追加」から登録できます。</p>}
       <div className="space-y-2">
         {groups.map((group) => {
@@ -148,7 +152,7 @@ export function CrowdDailyAdjustments({
               {open && (
                 <div id={`daily-adjustment-${id}`} className="space-y-4 border-t border-pink/10 p-3 sm:p-4">
                   <div className="grid items-start gap-4 lg:grid-cols-2">
-                    <AdjustmentDates dates={dates} reservedDates={reservedDates} onChange={(nextDates) => changeGroup(id, { dates: nextDates })} />
+                    <AdjustmentDates dates={dates} initialMonth={initialMonth} reservedDates={reservedDates} onChange={(nextDates) => changeGroup(id, { dates: nextDates })} />
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                       <label className="text-xs font-bold leading-6 text-ink/65">加点・減点
                         <input type="number" className={field} min={-100} max={100} step={1} required value={Number.isNaN(values.points) ? "" : values.points} onChange={(event) => changeValues({ points: event.currentTarget.valueAsNumber })} />

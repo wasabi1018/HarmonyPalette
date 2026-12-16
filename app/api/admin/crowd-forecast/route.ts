@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { assertImportAuthorization } from "@/lib/supabase/server";
 import {
   previewConfig,
+  publishMonth,
   readForecast,
-  saveConfig,
+  saveDraft,
   updateForecast,
 } from "@/lib/crowd-forecast/repository";
 import { getRegisteredCharacters } from "@/lib/supabase/character-repository";
@@ -62,18 +63,23 @@ export async function POST(request: Request) {
     if (body.action === "refresh")
       return NextResponse.json(await updateForecast());
     if (
-      !["preview", "save"].includes(body.action) ||
+      !["preview", "saveDraft", "publish"].includes(body.action) ||
       !Number.isSafeInteger(body.revision) ||
-      body.revision < 0
+      body.revision < 0 ||
+      (body.action !== "saveDraft" && typeof body.month !== "string") ||
+      (body.action === "publish" &&
+        (typeof body.review !== "string" || !/^[a-f0-9]{64}$/.test(body.review)))
     )
       return NextResponse.json(
         { error: "操作を確認してください。" },
         { status: 400 },
       );
     const result =
-      body.action === "preview"
-        ? await previewConfig(body.config, body.revision)
-        : await saveConfig(body.config, body.revision);
+      body.action === "saveDraft"
+        ? await saveDraft(body.config, body.revision)
+        : body.action === "preview"
+          ? await previewConfig(body.config, body.revision, body.month)
+          : await publishMonth(body.config, body.revision, body.month, body.review);
     return NextResponse.json(result, {
       headers: { "Cache-Control": "no-store" },
     });

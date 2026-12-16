@@ -112,6 +112,9 @@ export type SavedDay = {
 };
 export type ForecastState = {
   config: ForecastConfig;
+  /** A null entry uses the original shared settings for an already published month. */
+  publishedMonths?: Record<string, ForecastConfig | null>;
+  draft?: { config: ForecastConfig; savedAt: string };
   days: Record<string, SavedDay>;
   holidays: Record<string, string>;
   holidayThrough: number;
@@ -119,7 +122,7 @@ export type ForecastState = {
   updatedAt: string | null;
   lastAttempt: string | null;
   error: string | null;
-  history: { at: string; config: ForecastConfig }[];
+  history: { at: string; config: ForecastConfig; month?: string }[];
 };
 /** Deliberately separate DTO: never spread a private SavedDay into a public response. */
 export type PublicDay = {

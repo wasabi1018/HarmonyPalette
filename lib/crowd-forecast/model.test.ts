@@ -532,8 +532,9 @@ test("公開DTOから点数・係数・内部メモを除外、期限切れは�
     /score|breakdown|factor|SECRET_NOTE|threshold/,
   );
 });
-test("予想未作成でも公開月の保存済み祝日を返し、範囲外の祝日は含めない", () => {
+test("予想未作成でも当月の祝日と公開済みの月の祝日を返す", () => {
   const state = emptyState();
+  state.publishedMonths = { "2026-11": null };
   state.holidays["2026-10-31"] = "追加の祝日（テスト）";
   const result = projectPublic(state, now);
   assert.equal(result.days.length, 0);

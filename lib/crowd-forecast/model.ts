@@ -414,11 +414,30 @@ export function calculate(
       input.slots > c.fan.baselineSlots,
   };
 }
+export function publishedMonthSettings(s: ForecastState, today: string) {
+  if (s.publishedMonths) return s.publishedMonths;
+  const savedMonths = new Set(Object.keys(s.days).map((date) => date.slice(0, 7)));
+  return Object.fromEntries(
+    monthRange(today, s.config.months)
+      .filter((month) => savedMonths.has(month))
+      .map((month) => [month, null]),
+  );
+}
+
 export function pruneState(s: ForecastState, today: string): ForecastState {
-  const start = `${today.slice(0, 7)}-01`,
-    allowed = new Set(monthRange(today, s.config.months));
+  const currentMonth = today.slice(0, 7);
+  const start = `${currentMonth}-01`;
+  const allowed = new Set(
+    s.publishedMonths ? Object.keys(s.publishedMonths) : monthRange(today, s.config.months),
+  );
+  const weatherMonths = new Set([...allowed, ...monthRange(today, 2)]);
   return {
     ...s,
+    ...(s.publishedMonths && {
+      publishedMonths: Object.fromEntries(
+        Object.entries(s.publishedMonths).filter(([month]) => month >= currentMonth),
+      ),
+    }),
     // Keep past snapshots for the admin history even after they leave the public calendar.
     days: Object.fromEntries(
       Object.entries(s.days).filter(
@@ -429,7 +448,7 @@ export function pruneState(s: ForecastState, today: string): ForecastState {
       Object.entries(s.weatherCache)
         .map(([url, ws]) => [
           url,
-          ws.filter((w) => w.date >= start && allowed.has(w.date.slice(0, 7))),
+          ws.filter((w) => w.date >= start && weatherMonths.has(w.date.slice(0, 7))),
         ])
         .filter(([, ws]) => ws.length),
     ),
@@ -439,8 +458,13 @@ export function projectPublic(
   s: ForecastState,
   now = new Date(),
 ): PublicForecast {
-  const today = japanDay(now),
-    months = monthRange(today, s.config.months);
+  const today = japanDay(now);
+  const currentMonth = today.slice(0, 7);
+  const published = new Set(Object.keys(publishedMonthSettings(s, today)));
+  const months = [
+    currentMonth,
+    ...[...published].filter((month) => month > currentMonth).sort(),
+  ];
   return {
     today,
     months,
@@ -455,11 +479,15 @@ export function projectPublic(
       Object.values(s.days).some(
         (d) =>
           d.input.date >= today &&
+          published.has(d.input.date.slice(0, 7)) &&
           d.weather &&
           !weatherUsable(d.weather, d.input.date, now),
       ),
     days: Object.entries(s.days)
-      .filter(([date]) => months.includes(date.slice(0, 7)))
+      .filter(([date]) => {
+        const month = date.slice(0, 7);
+        return month >= currentMonth && published.has(month);
+      })
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, d]) => ({
         date,
@@ -500,7 +528,7 @@ export function mergeForUpdate(
       continue;
     days[input.date] = calculate(
       input,
-      s.config,
+      s.publishedMonths?.[input.date.slice(0, 7)] ?? s.config,
       s.holidays,
       weather
         ? (weather[input.date] ?? null)

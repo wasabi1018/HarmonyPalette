@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CircleAlert, Eye, RefreshCw, Save } from "lucide-react";
+import { CircleAlert, Eye, RefreshCw, Save, Upload } from "lucide-react";
 import {
   LEVEL_LABELS,
   type ForecastConfig,
   type ForecastState,
+  type SavedDay,
   type WeatherKind,
 } from "@/lib/crowd-forecast/types";
 import { formatForecastTime } from "@/components/crowd-forecast/weather";
@@ -52,6 +53,7 @@ const tabs = [
   "日別調整",
   "プレビュー・履歴",
 ];
+type Preview = { month: string; configKey: string; days: SavedDay[]; review: string };
 async function api(action: string, data: object = {}) {
   const r = await fetch("/api/admin/crowd-forecast", {
     method: "POST",
@@ -97,8 +99,7 @@ export function CrowdForecastSettings() {
   const [dailyAdjustments, setDailyAdjustments] = useState<DailyAdjustment[]>([]);
   const [data, setData] = useState<ResponseData | null>(null),
     [config, setConfig] = useState<ForecastConfig | null>(null);
-  const [preview, setPreview] = useState<ForecastState | null>(null),
-    [previewKey, setPreviewKey] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [tab, setTab] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -106,7 +107,7 @@ export function CrowdForecastSettings() {
   const [previewMonth, setPreviewMonth] = useState(() =>
     japanDay().slice(0, 7),
   );
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const load = useCallback(async (signal?: AbortSignal, keepEdits = false) => {
     try {
       const r = await fetch("/api/admin/crowd-forecast", {
         cache: "no-store",
@@ -115,10 +116,12 @@ export function CrowdForecastSettings() {
       const body = await r.json();
       if (!r.ok) throw new Error(body.error || "設定を読み込めませんでした。");
       setData(body);
-      setConfig(body.state.config);
-      setDailyAdjustments(groupDailyAdjustments(body.state.config.overrides));
+      if (!keepEdits) {
+        const editableConfig = body.state.draft?.config ?? body.state.config;
+        setConfig(editableConfig);
+        setDailyAdjustments(groupDailyAdjustments(editableConfig.overrides));
+      }
       setPreview(null);
-      setPreviewKey("");
       setError("");
     } catch (e) {
       if (e instanceof Error && e.name !== "AbortError") setError(e.message);
@@ -136,26 +139,39 @@ export function CrowdForecastSettings() {
     setConfig(next);
     setMessage("");
   }
-  async function act(action: "preview" | "save" | "refresh") {
+  async function act(action: "preview" | "saveDraft" | "publish" | "refresh") {
     if (!config || !data) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const response = await api(action, { config, revision: data.revision });
+      const response = await api(action, {
+        config,
+        revision: data.revision,
+        month: selectedMonth,
+        review: preview?.review,
+      });
       if (action === "preview") {
-        setPreview(response.state);
-        setPreviewKey(JSON.stringify(config));
+        setPreview({
+          month: selectedMonth,
+          configKey: JSON.stringify(config),
+          days: response.days,
+          review: response.review,
+        });
         setTab(4);
-        setMessage("未保存の予想です。内容を確認して保存してください。");
-      } else {
-        await load();
+        document.getElementById("forecast-month")?.scrollIntoView({ block: "start" });
+      } else if (action === "refresh") {
+        await load(undefined, true);
         setMessage(
-          action === "save"
-            ? "設定と予想を保存しました。"
-            : response.skipped
-              ? response.reason
-              : "天気を取得し、翌日以降の予想を更新しました。",
+          response.skipped ? response.reason
+            : "天気と、公開済みの月の混雑予想を更新しました。",
+        );
+      } else {
+        setData({ ...data, ...response });
+        setPreview(null);
+        setMessage(
+          action === "saveDraft" ? "下書きを保存しました。"
+            : `${selectedMonth}の混雑予想を公開しました。`,
         );
       }
     } catch (e) {
@@ -237,12 +253,11 @@ export function CrowdForecastSettings() {
     },
   ];
   const [currentMonth, nextMonth] = monthRange(japanDay(), 2);
-  const forecastDays = preview?.days ?? data.state.days;
   const availableMonths = [
     ...new Set([
       currentMonth,
       nextMonth,
-      ...Object.keys(forecastDays).map((date) => date.slice(0, 7)),
+      ...Object.keys(data.state.days).map((date) => date.slice(0, 7)),
     ]),
   ]
     .filter((month) => month <= nextMonth)
@@ -251,10 +266,16 @@ export function CrowdForecastSettings() {
   const selectedMonth = availableMonths.includes(previewMonth)
     ? previewMonth
     : currentMonth;
-  const previewDays = Object.values(forecastDays)
-    .filter((day) => day.input.date.startsWith(selectedMonth))
-    .sort((a, b) => a.input.date.localeCompare(b.input.date));
-  const fresh = preview && previewKey === JSON.stringify(config);
+  const monthPreview = preview?.month === selectedMonth ? preview : null;
+  const published = Object.hasOwn(data.state.publishedMonths ?? {}, selectedMonth);
+  const publishedConfig = data.state.publishedMonths?.[selectedMonth] ?? data.state.config;
+  const past = selectedMonth < currentMonth;
+  const previewDays = monthPreview?.days ?? (published || past
+    ? Object.values(data.state.days)
+        .filter((day) => day.input.date.startsWith(selectedMonth))
+        .sort((a, b) => a.input.date.localeCompare(b.input.date))
+    : []);
+  const fresh = monthPreview?.configKey === JSON.stringify(config);
   return (
     <div className="space-y-5">
       <div
@@ -264,7 +285,7 @@ export function CrowdForecastSettings() {
           <p>最終公開更新：{formatForecastTime(data.state.updatedAt)}</p>
           <p>
             天気取得日：{data.lastAttempt || "未取得"} ／
-            毎日19時ごろ、翌日以降のみ更新
+            毎日19時ごろ、公開済みの翌日以降を更新
           </p>
           <p>祝日データ：{data.state.holidayThrough}年まで（内閣府）</p>
         </div>
@@ -277,6 +298,42 @@ export function CrowdForecastSettings() {
           {data.state.error}
         </p>
       )}
+      <div id="forecast-month" className={`${card} scroll-mt-24 flex flex-wrap items-end gap-3`}>
+        <label className="block w-full max-w-xs text-xs text-ink/65">
+          対象月
+          <select
+            className={`${field} mt-1`}
+            value={selectedMonth}
+            disabled={busy}
+            onChange={(e) => {
+              setPreviewMonth(e.target.value);
+              setPreview(null);
+              setError("");
+              setMessage("");
+            }}
+          >
+            {availableMonths.map((month) => <option key={month}>{month}</option>)}
+          </select>
+        </label>
+        <span className="pb-2 text-xs font-bold text-ink/65">
+          {past ? "公開履歴" : published ? "公開済み" : "未公開"}
+        </span>
+        {published && JSON.stringify(publishedConfig) !== JSON.stringify(config) && (
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            onClick={() => {
+              setConfig(structuredClone(publishedConfig));
+              setDailyAdjustments(groupDailyAdjustments(publishedConfig.overrides));
+              setPreview(null);
+              setMessage("対象月の公開中の設定を入力欄に読み込みました。");
+            }}
+          >
+            公開中の設定を読み込む
+          </button>
+        )}
+      </div>
       <div
         role="tablist"
         aria-label="混雑予想の設定項目"
@@ -320,25 +377,6 @@ export function CrowdForecastSettings() {
         >
           {tab === 0 && (
             <>
-              <div className={card}>
-                <h2 className="mb-3 text-sm font-black">公開範囲</h2>
-                <div className="max-w-xs">
-                  <NumberField
-                    label="当月を含む公開月数"
-                    value={config.months}
-                    min={1}
-                    max={6}
-                    set={(n) =>
-                      update((c) => {
-                        c.months = n;
-                      })
-                    }
-                  />
-                </div>
-                <p className="mt-3 text-xs leading-6 text-ink/50">
-                  過去月は表示・保存しません。当月内の過ぎた日の予想は書き換えません。当日は日別調整を保存した場合のみ再計算します。
-                </p>
-              </div>
               {numericGroups.map((group) => (
                 <div className={card} key={group.key}>
                   <h2 className="mb-3 text-sm font-black">{group.title}</h2>
@@ -538,6 +576,7 @@ export function CrowdForecastSettings() {
           )}
           {tab === 3 && (
             <CrowdDailyAdjustments
+              initialMonth={past ? currentMonth : selectedMonth}
               groups={dailyAdjustments}
               onChange={(groups) => {
                 setDailyAdjustments(groups);
@@ -551,32 +590,22 @@ export function CrowdForecastSettings() {
             <>
               <div className={card}>
                 <h2 className="text-sm font-black">
-                  {selectedMonth < currentMonth
+                  {past
                     ? "過去の予想"
-                    : preview
-                      ? "未保存のプレビュー"
-                      : "現在公開中の予想"}
+                    : monthPreview
+                      ? "公開前のプレビュー"
+                      : published ? "現在公開中の予想" : "未公開の予想"}
                 </h2>
-                {preview && !fresh && (
+                {monthPreview && !fresh && (
                   <p className="mt-3 text-xs text-amber-800">
                     設定が変更されています。もう一度プレビューしてください。
                   </p>
                 )}
-                <label className="mt-4 block max-w-xs text-xs text-ink/65">
-                  確認する月
-                  <select
-                    className={field}
-                    value={selectedMonth}
-                    onChange={(e) => setPreviewMonth(e.target.value)}
-                  >
-                    {availableMonths.map((month) => (
-                      <option key={month} value={month}>
-                        {month}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="mt-4 max-h-[480px] overflow-auto">
+                {!past && !published && !monthPreview ? (
+                  <p className="mt-3 text-sm leading-6 text-ink/60">
+                    設定を編集し、「プレビュー」でこの月の予想を確認できます。
+                  </p>
+                ) : <div className="mt-4 max-h-[480px] overflow-auto">
                   <table className="w-full whitespace-nowrap text-left text-xs">
                     <thead className="sticky top-0 border-b border-pink/20 bg-white text-ink/50">
                       <tr>
@@ -638,7 +667,7 @@ export function CrowdForecastSettings() {
                       この月の予想データはありません。
                     </p>
                   )}
-                </div>
+                </div>}
                 <p className="mt-4 text-xs leading-6 text-ink/50">
                   点数は100点を超えてもそのまま表示します（小数点以下は四捨五入、0点未満は0点）。営業時間とファンスタ加点は大きい方だけ適用します。未公開の予定は反映しない基本予想とし、固定レベル・休園・営業状況未確認の日は点数を表示しません。
                 </p>
@@ -646,14 +675,14 @@ export function CrowdForecastSettings() {
               <div className={card}>
                 <h2 className="mb-3 text-sm font-black">設定履歴</h2>
                 <p className="mb-3 text-xs leading-6 text-ink/50">
-                  戻した設定もプレビューしてから保存します。過去日の予想は書き換えません。
+                  履歴の設定も、プレビューしてから対象月に公開できます。
                 </p>
                 {data.state.history.map((h, i) => (
                   <div
                     key={`${h.at}-${i}`}
                     className="flex items-center justify-between gap-4 border-t border-pink/10 py-3 text-xs"
                   >
-                    <span>{formatForecastTime(h.at)}以前の設定</span>
+                    <span>{h.month && `${h.month} ／ `}{formatForecastTime(h.at)}以前の設定</span>
                     <button
                       className={button}
                       type="button"
@@ -661,9 +690,8 @@ export function CrowdForecastSettings() {
                         setConfig(structuredClone(h.config));
                         setDailyAdjustments(groupDailyAdjustments(h.config.overrides));
                         setPreview(null);
-                        setPreviewKey("");
                         setMessage(
-                          "履歴の設定を入力欄に戻しました。プレビュー後に保存してください。",
+                          "履歴の設定を入力欄に戻しました。",
                         );
                       }}
                     >
@@ -675,19 +703,13 @@ export function CrowdForecastSettings() {
               <div className={card}>
                 <h2 className="mb-2 text-sm font-black">天気取得・初回更新</h2>
                 <p className="mb-4 text-xs leading-6 text-ink/50">
-                  気象庁からの取得は1日1回です。実行すると、その日の19時の取得も実行済みとして扱います。設定の保存やページ表示では取得しません。
+                  気象庁からの取得は1日1回です。公開済みの月の翌日以降の予想を更新します。
                 </p>
                 <button
                   className={button}
                   type="button"
                   onClick={() => void act("refresh")}
-                  disabled={
-                    !!data.lastAttempt &&
-                    data.lastAttempt ===
-                      new Intl.DateTimeFormat("sv-SE", {
-                        timeZone: "Asia/Tokyo",
-                      }).format(new Date())
-                  }
+                  disabled={data.lastAttempt === japanDay()}
                 >
                   <RefreshCw size={15} />
                   本日分の天気取得と更新
@@ -699,38 +721,54 @@ export function CrowdForecastSettings() {
       </fieldset>
       <div className="sticky bottom-3 z-10 rounded-2xl border border-pink/20 bg-white/95 p-4 shadow-lg backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs leading-6 text-ink/55">
-            保存前に対象日の予想をご確認ください。
-          </p>
-          <div className="flex gap-2">
+          <div className="text-xs leading-6 text-ink/55">
+            <p>{past ? "当月または翌月を選ぶと、プレビューと公開ができます。"
+              : `${selectedMonth}の予想をプレビューしてから公開できます。`}</p>
+            {data.state.draft && <p>下書きの最終保存：{formatForecastTime(data.state.draft.savedAt)}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={button}
               disabled={busy || data.running}
+              onClick={() => void act("saveDraft")}
+            >
+              <Save size={15} />
+              下書き保存
+            </button>
+            <button
+              type="button"
+              className={button}
+              disabled={busy || data.running || past}
               onClick={() => void act("preview")}
             >
               <Eye size={15} />
-              {busy ? "処理中…" : "プレビュー"}
+              プレビュー
             </button>
             <button
               type="button"
               className={`${button} !bg-pink !text-white`}
-              disabled={busy || data.running || !fresh}
-              onClick={() => void act("save")}
+              disabled={busy || data.running || past || !fresh}
+              onClick={() => void act("publish")}
             >
-              <Save size={15} />
-              設定を保存
+              <Upload size={15} />
+              公開
             </button>
           </div>
         </div>
         {error && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
           <p
-            className="mt-3 flex items-start gap-2 text-xs leading-6 text-red-700"
+            className="flex items-start gap-2 text-xs leading-6 text-red-700"
             role="alert"
           >
             <CircleAlert size={16} className="mt-1 shrink-0" />
             {error}
           </p>
+          <button type="button" className={button} disabled={busy} onClick={() => void load(undefined, true)}>
+            公開状況を再読み込み
+          </button>
+          </div>
         )}
         {message && (
           <p className="mt-3 text-xs leading-6 text-ink/65" role="status">

@@ -7,7 +7,7 @@ export default function CrowdForecastSettingsPage() {
       <p className="mb-2 text-xs font-bold text-pink">混雑予想</p>
       <h1 className="text-2xl font-black text-ink">混雑予想の設定</h1>
       <p className="mb-6 mt-2 text-sm leading-7 text-ink/60">
-        加点や天気の補正を調整し、公開前に予想を確認できます。点数と内部メモは公開されません。
+        設定を下書きに保存し、対象月の予想を確認してから公開できます。
       </p>
       <CrowdForecastSettings />
     </div>

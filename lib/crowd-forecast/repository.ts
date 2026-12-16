@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { PUBLIC_DAILY_CACHE_REVALIDATE_SECONDS, PUBLIC_CACHE_TAGS, revalidatePublicCrowdForecastData } from "@/lib/public-cache";
@@ -9,12 +9,14 @@ import {
   mergeForUpdate,
   projectPublic,
   pruneState,
+  publishedMonthSettings,
   upgradeConfig,
   validateConfig,
 } from "./model";
 import { loadInputs } from "./sources";
 import { fetchJma, mergeWeather } from "./weather";
 import { fetchHolidays } from "./holidays";
+import { monthRange } from "./date";
 import type { ForecastState } from "./types";
 
 type Row = {
@@ -28,20 +30,21 @@ function client() {
   if (!c) throw new Error("Supabaseのサーバー設定が必要です。");
   return c;
 }
-function unpack(row: Row) {
+function unpack(row: Row, now = new Date()) {
   const saved = row.payload.config ? (row.payload as ForecastState) : emptyState();
   return {
     revision: Number(row.revision),
     state: {
       ...saved,
       config: upgradeConfig(saved.config),
+      publishedMonths: publishedMonthSettings(saved, japanDay(now)),
       history: saved.history.map((entry) => ({ ...entry, config: upgradeConfig(entry.config) })),
     },
     lastAttempt: row.last_attempt_day,
     running: !!row.lease_until && Date.parse(row.lease_until) > Date.now(),
   };
 }
-export async function readForecast() {
+export async function readForecast(now = new Date()) {
   const { data, error } = await client()
     .from("crowd_forecast_state")
     .select("revision,payload,last_attempt_day,lease_until")
@@ -51,12 +54,12 @@ export async function readForecast() {
     throw new Error(
       "混雑予想の保存先が未設定か、読み取りに失敗しました。DBマイグレーションを確認してください。",
     );
-  return unpack(data as Row);
+  return unpack(data as Row, now);
 }
 async function write(
   revision: number,
   state: ForecastState,
-  token: string | null = null,
+  { token = null, refreshPublic = true }: { token?: string | null; refreshPublic?: boolean } = {},
 ) {
   const { data, error } = await client().rpc("crowd_forecast_write", {
     p_revision: revision,
@@ -69,15 +72,19 @@ async function write(
       "他の更新が行われました。再読み込みしてから保存してください。",
     );
   const saved = unpack(data[0] as Row);
-  revalidatePublicCrowdForecastData();
+  if (refreshPublic) revalidatePublicCrowdForecastData();
   return saved;
 }
 
 // Cache the saved state, not the time-dependent public projection: midnight and
 // weather expiry must still be evaluated against the time of each API request.
 const getCachedPublicForecastState = unstable_cache(
-  async () => (await readForecast()).state,
-  ["public-crowd-forecast-state-v1"],
+  async () => {
+    const { state } = await readForecast();
+    delete state.draft;
+    return state;
+  },
+  ["public-crowd-forecast-state-v2"],
   { revalidate: PUBLIC_DAILY_CACHE_REVALIDATE_SECONDS, tags: [PUBLIC_CACHE_TAGS.crowdForecast] },
 );
 
@@ -88,38 +95,94 @@ export async function readPublicForecast(now = new Date()) {
     return projectPublic(emptyState(), now);
   }
 }
-export async function previewConfig(
-  value: unknown,
-  revision: number,
-  now = new Date(),
-) {
-  const current = await readForecast();
+async function readForEdit(revision: number, now: Date) {
+  const current = await readForecast(now);
   if (current.revision !== revision || current.running)
     throw new Error("他の更新が行われています。再読み込みしてください。");
-  const config = validateConfig(value),
-    state = { ...current.state, config };
-  const today = japanDay(now),
-    inputs = await loadInputs(state, today),
-    recalculateToday = [config, current.state.config].some((c) =>
-      c.overrides.some((o) => o.date === today),
-    );
-  return {
-    revision,
-    state: mergeForUpdate(state, inputs, null, now, recalculateToday),
-  };
+  return current.state;
 }
-export async function saveConfig(
+
+export async function saveDraft(value: unknown, revision: number, now = new Date()) {
+  const config = validateConfig(value);
+  const state = await readForEdit(revision, now);
+  return write(
+    revision,
+    { ...state, draft: { config, savedAt: now.toISOString() } },
+    { refreshPublic: false },
+  );
+}
+
+async function prepareMonth(
   value: unknown,
   revision: number,
+  month: string,
+  now: Date,
+) {
+  const today = japanDay(now);
+  if (!monthRange(today, 2).includes(month))
+    throw new Error("当月または翌月を選んでください。");
+
+  const config = validateConfig(value);
+  const current = await readForEdit(revision, now);
+  const previousConfig = current.publishedMonths[month] ?? current.config;
+  const state = {
+    ...current,
+    publishedMonths: { ...current.publishedMonths, [month]: config },
+  };
+  const inputs = await loadInputs(state, [month]);
+  const recalculateToday = !current.days[today] || [config, previousConfig].some((c) =>
+    c.overrides.some((o) => o.date === today),
+  );
+  const weather = mergeWeather(state.weatherCache, Object.keys(state.weatherCache));
+  for (const input of inputs) {
+    const previous = current.days[input.date]?.weather;
+    if (previous && !weather[input.date]) weather[input.date] = previous;
+  }
+  // Previewing settings must keep today's already published display weather intact.
+  const savedTodayWeather = current.days[today]?.weather;
+  if (savedTodayWeather) weather[today] = savedTodayWeather;
+  else delete weather[today];
+  const calculated = mergeForUpdate(state, inputs, weather, now, recalculateToday);
+  const days = Object.values(calculated.days)
+    .filter((day) => day.input.date.startsWith(month))
+    .sort((a, b) => a.input.date.localeCompare(b.input.date));
+  // Recheck the reviewed result before writing in case the official inputs changed.
+  const review = createHash("sha256")
+    .update(JSON.stringify([
+      revision,
+      month,
+      today,
+      config,
+      days.map((day) => ({ ...day, updatedAt: null })),
+    ]))
+    .digest("hex");
+  return { calculated, current, previousConfig, config, days, review };
+}
+
+export async function previewConfig(value: unknown, revision: number, month: string, now = new Date()) {
+  const { days, review } = await prepareMonth(value, revision, month, now);
+  return { days, review };
+}
+
+export async function publishMonth(
+  value: unknown,
+  revision: number,
+  month: string,
+  review: string,
   now = new Date(),
 ) {
-  const preview = await previewConfig(value, revision, now),
-    current = await readForecast();
-  preview.state.history = [
-    { at: now.toISOString(), config: current.state.config },
-    ...current.state.history,
-  ].slice(0, 20);
-  return write(revision, preview.state);
+  const preview = await prepareMonth(value, revision, month, now);
+  if (preview.review !== review)
+    throw new Error("予想が変わりました。もう一度プレビューして確認してください。");
+  const at = now.toISOString();
+  return write(revision, {
+    ...preview.calculated,
+    draft: { config: preview.config, savedAt: at },
+    history: [
+      { at, config: preview.previousConfig, month },
+      ...preview.current.history,
+    ].slice(0, 20),
+  });
 }
 export async function updateForecast(now = new Date()) {
   const today = japanDay(now),
@@ -137,7 +200,7 @@ export async function updateForecast(now = new Date()) {
       skipped: true,
       reason: "本日の取得は実行済み、または更新中です。",
     };
-  const { state, revision } = unpack(data[0] as Row);
+  const { state, revision } = unpack(data[0] as Row, now);
   let weather = mergeWeather(
     state.weatherCache,
     Object.keys(state.weatherCache),
@@ -158,9 +221,14 @@ export async function updateForecast(now = new Date()) {
       next.error =
         "気象庁の取得が遅れています。有効な保存済み予報を使用しています。";
     }
-    const inputs = await loadInputs(next, today);
-    next = mergeForUpdate(next, inputs, weather, now);
-    await write(revision, next, token);
+    const currentMonth = today.slice(0, 7);
+    const months = Object.keys(state.publishedMonths)
+      .filter((month) => month >= currentMonth)
+      .sort();
+    next = months.length
+      ? mergeForUpdate(next, await loadInputs(next, months), weather, now)
+      : pruneState(next, today);
+    await write(revision, next, { token });
     return {
       skipped: false,
       count: Object.keys(next.days).length,
@@ -175,13 +243,13 @@ export async function updateForecast(now = new Date()) {
         error:
           "混雑予想の更新に失敗しました。次回更新まで公開済みの予想を保持します。",
       },
-      token,
+      { token },
     );
     throw error;
   }
 }
 export async function cleanupForecast(now = new Date()) {
-  const current = await readForecast();
+  const current = await readForecast(now);
   if (current.running) return { skipped: true };
   await write(current.revision, pruneState(current.state, japanDay(now)));
   return { skipped: false };
