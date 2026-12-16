@@ -444,18 +444,37 @@ test("休園＞固定レベル＞自動、固定レベルは架空の点数を�
     "closed",
   );
 });
-test("当日と当月の過去日は凍結、過去月は削除、未来だけ設定を再計算", () => {
+test("当日と過去日の予想を保持し、翌月に入っても履歴を管理画面用に残す", () => {
   const s = emptyState();
-  for (const date of ["2026-09-30", "2026-10-17", "2026-10-18", "2026-10-19"])
+  for (const date of [
+    "2026-09-30",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2027-01-01",
+  ])
     s.days[date] = calculate(input(date), config(), {}, null, now);
+  s.weatherCache.fixture = [{ ...weather(), date: "2026-10-19" }];
   const old = s.days["2026-10-18"];
   s.config.weekday.afterHoliday = 80;
-  const next = mergeForUpdate(s, [input("2026-10-18"), input()], null, now);
+  const next = mergeForUpdate(
+    s,
+    [input("2026-09-30"), input("2026-10-18"), input()],
+    null,
+    now,
+  );
   assert.deepEqual(next.days["2026-10-18"], old);
   assert.ok(next.days["2026-10-17"]);
-  assert.equal(next.days["2026-09-30"], undefined);
+  assert.deepEqual(next.days["2026-09-30"], s.days["2026-09-30"]);
   assert.equal(next.days["2026-10-19"].score, 81);
-  assert.equal(Object.keys(pruneState(next, "2026-11-01").days).length, 0);
+  assert.equal(next.days["2027-01-01"], undefined);
+  const cleaned = pruneState(next, "2026-11-01");
+  assert.deepEqual(cleaned.days, next.days);
+  assert.deepEqual(cleaned.weatherCache, {});
+  assert.deepEqual(
+    projectPublic(cleaned, new Date("2026-11-01T00:00:00+09:00")).days,
+    [],
+  );
 });
 test("当日の日別調整は明示した保存だけ再計算し、保存済み天気と過去日の固定を維持", () => {
   const s = emptyState(),

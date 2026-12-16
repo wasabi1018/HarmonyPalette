@@ -419,9 +419,10 @@ export function pruneState(s: ForecastState, today: string): ForecastState {
     allowed = new Set(monthRange(today, s.config.months));
   return {
     ...s,
+    // Keep past snapshots for the admin history even after they leave the public calendar.
     days: Object.fromEntries(
       Object.entries(s.days).filter(
-        ([d]) => d >= start && allowed.has(d.slice(0, 7)),
+        ([d]) => d < start || allowed.has(d.slice(0, 7)),
       ),
     ),
     weatherCache: Object.fromEntries(

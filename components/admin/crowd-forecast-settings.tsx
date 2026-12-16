@@ -9,7 +9,7 @@ import {
   type WeatherKind,
 } from "@/lib/crowd-forecast/types";
 import { formatForecastTime } from "@/components/crowd-forecast/weather";
-import { japanDay } from "@/lib/crowd-forecast/date";
+import { japanDay, monthRange } from "@/lib/crowd-forecast/date";
 import { displayedScore } from "@/lib/crowd-forecast/score";
 import { CrowdDailyAdjustments } from "@/components/admin/crowd-daily-adjustments";
 import { CrowdForecastPeriods } from "@/components/admin/crowd-forecast-periods";
@@ -236,12 +236,24 @@ export function CrowdForecastSettings() {
       },
     },
   ];
-  const allPreviewDays = Object.values(preview?.days ?? data.state.days).sort(
-    (a, b) => a.input.date.localeCompare(b.input.date),
-  );
-  const previewDays = allPreviewDays.filter((d) =>
-    d.input.date.startsWith(previewMonth),
-  );
+  const [currentMonth, nextMonth] = monthRange(japanDay(), 2);
+  const forecastDays = preview?.days ?? data.state.days;
+  const availableMonths = [
+    ...new Set([
+      currentMonth,
+      nextMonth,
+      ...Object.keys(forecastDays).map((date) => date.slice(0, 7)),
+    ]),
+  ]
+    .filter((month) => month <= nextMonth)
+    .sort()
+    .reverse();
+  const selectedMonth = availableMonths.includes(previewMonth)
+    ? previewMonth
+    : currentMonth;
+  const previewDays = Object.values(forecastDays)
+    .filter((day) => day.input.date.startsWith(selectedMonth))
+    .sort((a, b) => a.input.date.localeCompare(b.input.date));
   const fresh = preview && previewKey === JSON.stringify(config);
   return (
     <div className="space-y-5">
@@ -539,7 +551,11 @@ export function CrowdForecastSettings() {
             <>
               <div className={card}>
                 <h2 className="text-sm font-black">
-                  {preview ? "未保存のプレビュー" : "現在公開中の予想"}
+                  {selectedMonth < currentMonth
+                    ? "過去の予想"
+                    : preview
+                      ? "未保存のプレビュー"
+                      : "現在公開中の予想"}
                 </h2>
                 {preview && !fresh && (
                   <p className="mt-3 text-xs text-amber-800">
@@ -550,16 +566,12 @@ export function CrowdForecastSettings() {
                   確認する月
                   <select
                     className={field}
-                    value={previewMonth}
+                    value={selectedMonth}
                     onChange={(e) => setPreviewMonth(e.target.value)}
                   >
-                    {[
-                      ...new Set(
-                        allPreviewDays.map((d) => d.input.date.slice(0, 7)),
-                      ),
-                    ].map((m) => (
-                      <option key={m} value={m}>
-                        {m}
+                    {availableMonths.map((month) => (
+                      <option key={month} value={month}>
+                        {month}
                       </option>
                     ))}
                   </select>
@@ -623,7 +635,7 @@ export function CrowdForecastSettings() {
                   </table>
                   {!previewDays.length && (
                     <p className="py-6 text-sm text-ink/50">
-                      まだ予想はありません。プレビューを実行してください。
+                      この月の予想データはありません。
                     </p>
                   )}
                 </div>
