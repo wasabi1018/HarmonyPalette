@@ -683,42 +683,53 @@
   }
 }
 
-/* The catalog uses a compact comparison list; detail pages keep their own layout. */
 .catalogPage {
-  max-width: 1040px;
-  padding: 28px 28px 48px;
-  font-family: Arial, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  max-width: 1360px;
+  padding: 32px 32px 48px;
 }
-:global(body):has(.catalogPage) {
-  background: #fff;
+.catalogPage .breadcrumb {
+  margin-bottom: 12px;
+}
+.catalogHero {
+  border: 1px solid #f4dae4;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #fff0f5, #fff 52%, #eefaf4);
+  padding: 24px 32px;
 }
 .catalogHero h1 {
-  font-size: 28px;
+  font-size: clamp(23px, 3vw, 38px);
   font-weight: 800;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
+  line-height: 1.3;
 }
 .catalogHero p {
-  margin-top: 4px;
-  font-size: 15px;
+  margin-top: 8px;
+  font-size: 14px;
   color: #625963;
 }
-.catalogPage .disclosure {
-  margin: 8px 0 24px;
+.catalogHero .disclosure {
+  margin: 6px 0 0;
   font-size: 11px;
+  color: #756a76;
 }
 .catalogFilters {
-  margin-bottom: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #f0dfe7;
+  border-radius: 18px;
+  background: #fff;
 }
 .quickFilters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-.quickFilters .chips {
-  flex-wrap: nowrap;
-  gap: 6px;
+.filterControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 .chip {
   min-height: 40px;
@@ -729,6 +740,11 @@
 }
 .chip svg {
   flex-shrink: 0;
+}
+.quickFilters .chip,
+.conditionPanel .chip,
+.areaPanel .chip {
+  min-height: 44px;
 }
 .conditions {
   flex-shrink: 0;
@@ -773,14 +789,14 @@
   transform: rotate(180deg);
 }
 .picks {
-  margin: 10px 0 6px;
-  font-size: 12px;
+  margin: 8px 0;
+  font-size: 13px;
 }
 .picks summary {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 44px;
   width: fit-content;
   cursor: pointer;
   list-style: none;
@@ -810,45 +826,38 @@
   padding: 14px;
 }
 .toolbar {
-  margin: 0;
-  min-height: 48px;
-  border-bottom: 1px solid #dedade;
-  justify-content: flex-end;
-  gap: 7px;
+  margin: 8px 0 10px;
+  min-height: 44px;
+  justify-content: flex-start;
 }
 .toolbar h2 {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 400;
+  margin-right: auto;
+  font-size: 21px;
+  font-weight: 800;
 }
-.toolbar h2 span {
-  margin: 0;
+.resultCount {
   color: #685e69;
-  font-size: 12px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .toolbar select {
-  border: 0;
-  border-radius: 4px;
-  padding: 10px 0 10px 3px;
+  min-height: 44px;
+  border-color: #f0dfe7;
+  padding: 8px;
   color: #685e69;
   font-size: 12px;
-  max-width: 105px;
   cursor: pointer;
-}
-.sortDivider {
-  color: #a89fa8;
-  font-size: 12px;
 }
 .areaToggle {
   display: flex;
   align-items: center;
   gap: 5px;
   min-height: 44px;
-  margin-right: auto;
   min-width: 0;
   text-align: left;
-  color: #685e69;
-  font-size: 12px;
+  color: #625963;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .areaToggle svg {
   flex-shrink: 0;
@@ -872,16 +881,21 @@
 .grid {
   display: block;
 }
+.catalogPage .grid {
+  border: 1px solid #f0dfe7;
+  border-radius: 18px;
+  background: #fff;
+  padding-inline: 14px;
+}
 .card {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 260px;
-  column-gap: 22px;
-  row-gap: 12px;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px 16px;
   align-items: start;
   border: 0;
-  border-bottom: 1px solid #dedade;
+  border-bottom: 1px solid #f0dfe7;
   border-radius: 0;
-  padding: 24px 0;
+  padding: 18px 0;
 }
 .cardMedia {
   display: flex;
@@ -890,12 +904,8 @@
   min-width: 0;
   padding-top: 3px;
 }
-.cardMedia .detailLink {
-  width: 100%;
-  margin-top: auto;
-}
 .cardMedia .photo {
-  border-radius: 2px;
+  border-radius: 8px;
   background: #fff;
 }
 .cardMedia .photo img {
@@ -908,10 +918,15 @@
   background: #faf6f8;
   padding: 1px 0;
 }
+.cardMedia .placeholder {
+  border-radius: 8px;
+  aspect-ratio: 4 / 3;
+}
 .cardInfo {
   min-width: 0;
 }
 .card .area {
+  flex-wrap: wrap;
   font-size: 12px;
   color: #706672;
   margin-bottom: 3px;
@@ -974,13 +989,12 @@
   overflow-wrap: anywhere;
 }
 .actions {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: stretch;
-  justify-content: center;
-  align-self: center;
-  gap: 6px;
+  grid-column: 1 / -1;
+  display: block;
   margin: 0;
+}
+.actions:empty {
+  display: none;
 }
 .actions .booking {
   min-height: 44px;
@@ -1018,76 +1032,107 @@
   margin-top: 16px;
   border-radius: 8px;
 }
-:global(body):has(.catalogPage) :global(nav[aria-label="モバイル用下部ナビゲーション"]) {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
-  border: 0;
-  border-top: 1px solid #dedade;
-  background: #fff;
-  box-shadow: none;
-  padding-bottom: max(8px, env(safe-area-inset-bottom));
-}
-@media (max-width: 900px) {
-  .card {
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 12px 16px;
-    padding: 22px 0 18px;
+@media (max-width: 1023px) {
+  .catalogPage .grid > :last-child,
+  .catalogPage .grid > :last-child > .card {
+    border-bottom: 0;
   }
-  .actions {
-    grid-column: 1 / -1;
+  .card > .detailLink {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .card:has(> .detailLink) .cardInfo {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+@media (min-width: 1024px) {
+  .catalogPage {
+    padding: 22px 24px 48px;
+  }
+  .catalogPage .catalogHero {
+    padding: 18px 26px;
+  }
+  .catalogPage .catalogFilters {
+    margin-top: 12px;
+    padding-block: 7px;
+  }
+  .catalogPage .picks {
+    margin-block: 4px;
+  }
+  .catalogPage .picks summary {
+    min-height: 32px;
+  }
+  .catalogPage .toolbar {
+    margin-top: 2px;
+  }
+  .catalogPage .grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .catalogPage .grid > div {
+    display: flex;
+    min-width: 0;
+  }
+  .catalogPage .grid .card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #f0dfe7;
+    border-radius: 18px;
+  }
+  .catalogPage .cardMedia {
+    padding-top: 0;
+  }
+  .catalogPage .cardMedia .photo img,
+  .catalogPage .cardMedia .placeholder {
+    aspect-ratio: auto;
+    height: clamp(110px, 11.5vw, 145px);
+  }
+  .catalogPage .card > .detailLink {
+    align-self: flex-start;
+    min-height: 32px;
+  }
+  .catalogPage .actions {
+    margin-top: auto;
   }
 }
 @media (max-width: 700px) {
   .catalogPage {
     padding: 16px 14px 30px;
   }
-  :global(body):has(.catalogPage) :global(header > div:first-child) {
-    min-height: 48px;
-    padding-block: 5px;
-  }
-  :global(body):has(.catalogPage) :global(div[aria-label="Harmony Palette ロゴ"]) {
-    height: 34px;
-    width: 140px;
-  }
-  .catalogPage .breadcrumb {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .catalogHero h1 {
-    font-size: 18px;
-    letter-spacing: 0;
-    line-height: 1.5;
+  .catalogHero {
+    border-radius: 18px;
+    padding: 16px;
   }
   .catalogHero p {
     font-size: 13px;
-    margin-top: 3px;
-  }
-  .catalogPage .disclosure {
-    font-size: 10px;
-    margin: 5px 0 12px;
   }
   .chip {
-    min-height: 36px;
     padding: 5px 12px;
     font-size: 12px;
   }
   .quickFilters {
-    gap: 7px;
+    display: grid;
+    justify-content: stretch;
+    gap: 2px;
   }
-  .catalogFilters {
-    margin-bottom: 0;
+  .filterControls {
+    justify-content: space-between;
   }
   .toolbar {
-    min-height: 40px;
+    gap: 7px;
+  }
+  .toolbar h2 {
+    font-size: 19px;
   }
   .conditions {
     padding-inline: 11px;
@@ -1096,13 +1141,8 @@
   .areaPanel {
     padding: 13px;
   }
-  .picks {
-    margin-top: 0;
-    margin-bottom: 0;
-    font-size: 11px;
-  }
-  .picks summary {
-    min-height: 26px;
+  .catalogPage .grid {
+    padding-inline: 10px;
   }
   .card {
     grid-template-columns: 100px minmax(0, 1fr);
@@ -1123,7 +1163,6 @@
   }
   .card .drive strong {
     font-size: 16px;
-    font-family: Arial, "Meiryo", sans-serif;
   }
   .driveCaption {
     font-size: 9px;
@@ -1153,7 +1192,7 @@
 }
 @media (max-width: 360px) {
   .catalogHero h1 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .quickFilters .chips {
     gap: 4px;
@@ -1183,8 +1222,7 @@
     gap: 4px;
   }
   .toolbar select,
-  .toolbar h2 span,
-  .areaToggle {
+  .resultCount {
     font-size: 11px;
   }
 }

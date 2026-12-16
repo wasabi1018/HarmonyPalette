@@ -239,7 +239,11 @@ function HotelCard({
   );
   const article = hotelArticle(hotel, catalog.articles);
   return (
-    <article className={css.card} data-hotel={hotel.slug} id={`hotel-${hotel.slug}`}>
+    <article
+      className={css.card}
+      data-hotel={hotel.slug}
+      id={placement === "list" ? `hotel-${hotel.slug}` : undefined}
+    >
       <div className={css.cardMedia}>
         <HotelMedia
           key={`${currentImages(hotel)[0]?.id}:${currentImages(hotel)[0]?.url || currentImages(hotel)[0]?.path}`}
@@ -248,16 +252,6 @@ function HotelCard({
           card
           preview={preview}
         />
-        {article && (
-          <Link
-            href={hotelArticlePath(article)}
-            className={css.detailLink}
-            aria-label={`${hotel.name}の紹介記事「${article.title}」を見る`}
-          >
-            記事を見る
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        )}
       </div>
       <div className={css.cardInfo}>
         <p className={css.area}>
@@ -284,6 +278,16 @@ function HotelCard({
         <p className={css.cardPoint}>{hotel.highlight || hotel.summary}</p>
         {hotel.disclosure && <p className={css.cardDisclosure}>{hotel.disclosure}</p>}
       </div>
+      {article && (
+        <Link
+          href={hotelArticlePath(article)}
+          className={css.detailLink}
+          aria-label={`${hotel.name}の紹介記事「${article.title}」を見る`}
+        >
+          記事を見る
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
       <div className={css.actions} data-has-article={!!article}>
         <BookingButton hotel={hotel} placement={placement} />
       </div>
@@ -392,10 +396,10 @@ export function HotelCatalogView({
       <section className={css.catalogHero} aria-labelledby="hotels-heading">
         <h1 id="hotels-heading">ハーモニーランド周辺のホテルガイド</h1>
         <p>移動時間と、家族の過ごしやすさで選ぶ。</p>
+        <p className={css.disclosure}>
+          本ページにはアフィリエイト広告が含まれています。
+        </p>
       </section>
-      <p className={css.disclosure}>
-        本ページにはアフィリエイト広告が含まれています。
-      </p>
       <section
         className={css.catalogFilters}
         aria-labelledby="hotel-filter-heading"
@@ -421,17 +425,49 @@ export function HotelCatalogView({
               </button>
             ))}
           </div>
-          <button
-            ref={conditionsButton}
-            type="button"
-            className={`${css.chip} ${css.conditions}`}
-            aria-expanded={expanded}
-            aria-controls="hotel-all-conditions"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            条件{hiddenTagCount > 0 ? ` ${hiddenTagCount}` : ""}
-          </button>
+          <div className={css.filterControls}>
+            <button
+              type="button"
+              className={css.areaToggle}
+              aria-expanded={areasExpanded}
+              aria-controls="hotel-area-conditions"
+              onClick={() => setAreasExpanded((value) => !value)}
+            >
+              エリア：{selectedAreas.length
+                ? selectedAreas.map((area) => area.name).join("・")
+                : "すべて"}
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
+            <button
+              ref={conditionsButton}
+              type="button"
+              className={`${css.chip} ${css.conditions}`}
+              aria-expanded={expanded}
+              aria-controls="hotel-all-conditions"
+              onClick={() => setExpanded((v) => !v)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              条件{hiddenTagCount > 0 ? ` ${hiddenTagCount}` : ""}
+            </button>
+          </div>
+        </div>
+        <div
+          id="hotel-area-conditions"
+          className={css.areaPanel}
+          hidden={!areasExpanded}
+        >
+          <div className={css.chips}>
+            <button
+              type="button"
+              className={css.chip}
+              aria-pressed={!areaIds.length}
+              onClick={() => change([], tagIds, order)}
+            >
+              すべて
+            </button>
+            {areaChips}
+          </div>
+          <p className={css.filterNote}>複数のエリアを選べます。</p>
         </div>
         <div
           id="hotel-all-conditions"
@@ -532,25 +568,8 @@ export function HotelCatalogView({
       )}
       <section aria-labelledby="hotel-results-heading">
         <div className={css.toolbar}>
-          <button
-            type="button"
-            className={css.areaToggle}
-            aria-expanded={areasExpanded}
-            aria-controls="hotel-area-conditions"
-            onClick={() => setAreasExpanded((value) => !value)}
-          >
-            エリア：{selectedAreas.length
-              ? selectedAreas.map((area) => area.name).join("・")
-              : "すべて"}
-            <ChevronDown size={13} aria-hidden="true" />
-          </button>
-          <h2 id="hotel-results-heading">
-            <span className="sr-only">ホテル一覧 </span>
-            <span role="status" aria-live="polite">
-              {filtered.length}施設
-            </span>
-          </h2>
-          <span className={css.sortDivider} aria-hidden="true">/</span>
+          <h2 id="hotel-results-heading">ホテル一覧</h2>
+          <span className={css.resultCount} role="status">{filtered.length}施設</span>
           <label>
             <span className="sr-only">ホテルの並べ替え</span>
             <select
@@ -561,24 +580,6 @@ export function HotelCatalogView({
               <option value="near">近い順</option>
             </select>
           </label>
-        </div>
-        <div
-          id="hotel-area-conditions"
-          className={css.areaPanel}
-          hidden={!areasExpanded}
-        >
-          <div className={css.chips}>
-            <button
-              type="button"
-              className={css.chip}
-              aria-pressed={!areaIds.length}
-              onClick={() => change([], tagIds, order)}
-            >
-              すべて
-            </button>
-            {areaChips}
-          </div>
-          <p className={css.filterNote}>複数のエリアを選べます。</p>
         </div>
         {(areaIds.length > 0 || tagIds.length > 0) && (
           <div className={css.selectionSummary}>
