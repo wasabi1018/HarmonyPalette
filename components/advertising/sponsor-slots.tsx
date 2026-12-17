@@ -119,8 +119,8 @@ function AdLink({ ad, active = true, tracking }: { ad: Creative; active?: boolea
   );
 }
 
-function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, tracking }: {
-  ads: Creative[]; current: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; tracking?: Tracking;
+function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, playablePreview, tracking }: {
+  ads: Creative[]; current: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; playablePreview?: boolean; tracking?: Tracking;
 }) {
   // Server rendering and hydration start from the same data. Shuffle once after mount.
   const firstOrder = useRef(ads.map((ad) => ad.id));
@@ -141,12 +141,12 @@ function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, trac
       </section>
     );
   }
-  return <Banner key={current.map((ad) => ad.id).join(",")} ads={ordered} intervalMs={intervalMs} tracking={tracking} preview={preview} />;
+  return <Banner key={current.map((ad) => ad.id).join(",")} ads={ordered} intervalMs={intervalMs} tracking={tracking} preview={preview} playablePreview={playablePreview} />;
 }
 
-function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; intervalMs: number; tracking?: Tracking; preview?: boolean }) {
+function Banner({ ads, intervalMs, tracking, preview, playablePreview }: { ads: Creative[]; intervalMs: number; tracking?: Tracking; preview?: boolean; playablePreview?: boolean }) {
   const [index, setIndex] = useState(1);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(Boolean(preview));
   const [hover, setHover] = useState(false);
   const [focused, setFocused] = useState(false);
   const [touching, setTouching] = useState(false);
@@ -159,6 +159,7 @@ function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; inter
   const suppressClick = useRef(false);
   const size = ads.length;
   const multiple = size > 1;
+  const canAutoplay = !preview || playablePreview;
   const liveIndex = (index - 1 + size) % size;
   useEffect(() => {
     const el = region.current;
@@ -180,10 +181,10 @@ function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; inter
     return () => clearTimeout(timer);
   }, [index, reduced, size]);
   useEffect(() => {
-    if (!multiple || paused || hover || focused || touching || !visible || !tab || reduced || preview || index < 1 || index > size) return;
+    if (!multiple || paused || hover || focused || touching || !visible || !tab || reduced || !canAutoplay || index < 1 || index > size) return;
     const timer = setTimeout(() => { setAnimate(true); setIndex(index + 1); }, intervalMs);
     return () => clearTimeout(timer);
-  }, [multiple, paused, hover, focused, touching, visible, tab, reduced, preview, index, size, intervalMs]);
+  }, [canAutoplay, multiple, paused, hover, focused, touching, visible, tab, reduced, index, size, intervalMs]);
   function move(next: number) {
     if (index < 1 || index > size) return;
     setAnimate(!reduced);
@@ -216,7 +217,7 @@ function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; inter
         ) : <AdLink ad={ads[0]} tracking={tracking} />}
       </div>
       {multiple && <div className="flex items-center justify-center gap-1 text-ink"
-        onPointerEnter={(event) => { if (event.pointerType === "mouse" && matchMedia("(hover: hover)").matches) setHover(true); }}
+        onPointerEnter={(event) => { if (!preview && event.pointerType === "mouse" && matchMedia("(hover: hover)").matches) setHover(true); }}
         onPointerLeave={() => setHover(false)}>
         <button type="button" aria-label="前の広告" onClick={() => move(index - 1)} className="grid size-11 place-items-center"><ChevronLeft size={20} /></button>
         {ads.map((ad, item) => (
@@ -225,14 +226,14 @@ function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; inter
           </button>
         ))}
         <button type="button" aria-label="次の広告" onClick={() => move(index + 1)} className="grid size-11 place-items-center"><ChevronRight size={20} /></button>
-        {!preview && <button type="button" aria-label={paused ? "自動切り替えを再開" : "自動切り替えを一時停止"} disabled={reduced} onClick={() => setPaused(!paused)} className={"grid size-11 place-items-center " + (reduced ? "invisible" : "")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
+        {canAutoplay && <button type="button" aria-label={paused ? (preview ? "自動切り替えを再生" : "自動切り替えを再開") : "自動切り替えを一時停止"} disabled={reduced} onClick={() => setPaused(!paused)} className={"grid size-11 place-items-center " + (reduced ? "invisible" : "")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
       </div>}
     </section>
   );
 }
 
-export function SponsorSlot({ ads, placement, intervalMs, preview, recruitment, fallback }: {
-  ads: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; recruitment?: boolean; fallback?: React.ReactNode;
+export function SponsorSlot({ ads, placement, intervalMs, preview, playablePreview, recruitment, fallback }: {
+  ads: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; playablePreview?: boolean; recruitment?: boolean; fallback?: React.ReactNode;
 }) {
   const tracking = useTracking(placement, preview);
   const [clock, setClock] = useState(0);
@@ -255,5 +256,5 @@ export function SponsorSlot({ ads, placement, intervalMs, preview, recruitment, 
   }, [ads, preview]);
   const current = !preview && clock ? ads.filter((ad) => !ad.expiresAt || Date.parse(ad.expiresAt) > clock) : ads;
   if (!current.length) return fallback ?? (recruitment ? <p className="mx-auto max-w-[776px] px-4 py-4 text-sm"><Link href="/advertising" className="font-bold text-[#a43a63] underline">Harmony Paletteでは広告掲載を募集しています</Link></p> : null);
-  return <OrderedSlot key={ads.map((ad) => ad.id).join(",")} ads={ads} current={current} placement={placement} intervalMs={intervalMs} preview={preview} tracking={tracking} />;
+  return <OrderedSlot key={ads.map((ad) => ad.id).join(",")} ads={ads} current={current} placement={placement} intervalMs={intervalMs} preview={preview} playablePreview={playablePreview} tracking={tracking} />;
 }

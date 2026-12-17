@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { Images, Link2, Play } from "lucide-react";
+import { Images, Link2, Play, Shuffle } from "lucide-react";
+import { useState } from "react";
 import type { Creative, PlanId } from "@/lib/advertising/model";
 import { SponsorSlot } from "./sponsor-slots";
 
@@ -31,9 +32,14 @@ const inn = {
   alt: "緑を望む和室のイメージ", image: "/advertising/sample-inn.webp",
   description: "旅の夜は畳の客室で。ご家族でゆったり過ごせます。", offer: "",
 } satisfies Creative;
-const banner: Creative = {
+const cafeBanner: Creative = {
   ...cafe, id: "sample-banner", mode: "template", description: "旅の途中に、ほっとひと息", subcopy: "季節のランチとおやつ",
 };
+const innBanner: Creative = {
+  ...inn, id: "sample-banner-inn", mode: "template", description: "家族でくつろぐ、畳の宿", subcopy: "月灯りの宿で過ごす休日", color: "#f1eee5",
+};
+const shopSamples = [cafe, inn];
+const bannerSamples = [cafeBanner, innBanner];
 
 const instagram = {
   story: { label: "Instagram ストーリーズ", headline: "お出かけの途中にカフェ休憩", ad: cafe, Icon: Link2, detail: "写真や動画と一緒に、店舗ページへのリンクを案内。" },
@@ -78,13 +84,32 @@ function ArticleSample({ visit }: { visit: boolean }) {
   </figure>;
 }
 
+function SponsorSample({ format }: { format: "shop" | "banner" }) {
+  const [reversed, setReversed] = useState(false);
+  const shop = format === "shop";
+  const samples = shop ? shopSamples : bannerSamples;
+  // With two samples, the other order always makes the change visible.
+  const ads = reversed ? [samples[1], samples[0]] : samples;
+  return <figure className="min-w-0 rounded-xl bg-white">
+    <figcaption className="px-3 pt-3 text-xs font-bold text-[#923550]">{shop ? "Web 店舗紹介カード" : "Web スポンサーバナー"}</figcaption>
+    <p className="mx-3 mt-2 text-xs leading-5 text-ink/80">
+      {shop
+        ? "ページを開くたびに店舗カードの表示順を抽選します。カードは横にスクロールできます。"
+        : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に切り替わります。"}
+    </p>
+    <div className="mx-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <button type="button" onClick={() => setReversed((current) => !current)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-pink/30 px-2.5 text-xs font-bold text-[#923550] hover:bg-[#fff2f7]">
+        <Shuffle size={14} aria-hidden="true" />別の表示順を試す
+      </button>
+      <p className="text-xs text-ink/75" aria-live="polite">先頭の例　{ads[0].name}</p>
+    </div>
+    <SponsorSlot placement={shop ? "home-schedule" : "home-latest"} ads={ads} preview playablePreview={!shop} />
+    {!shop && <p className="mx-3 pb-3 text-xs leading-5 text-ink/75">矢印・スワイプで切り替え。再生ボタンを押すと、自動で切り替わります。</p>}
+  </figure>;
+}
+
 function Sample({ format }: { format: PreviewFormat }) {
-  if (format === "shop" || format === "banner") {
-    return <figure className="min-w-0 rounded-xl bg-white">
-      <figcaption className="px-3 pt-3 text-xs font-bold text-[#923550]">{format === "shop" ? "Web 店舗紹介カード" : "Web スポンサーバナー"}</figcaption>
-      <SponsorSlot placement={format === "shop" ? "home-schedule" : "home-latest"} ads={format === "shop" ? [cafe, inn] : [banner]} preview />
-    </figure>;
-  }
+  if (format === "shop" || format === "banner") return <SponsorSample format={format} />;
   if (format === "article-material" || format === "article-visit") return <ArticleSample visit={format === "article-visit"} />;
   return <InstagramSample format={format} />;
 }

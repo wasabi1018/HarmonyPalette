@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown, ChevronRight, ClipboardCheck, FileText, Megaphone, Send } from "lucide-react";
 import { AdvertisingOffers } from "@/components/advertising/advertising-offers";
 import { addMonths, jstDay, jstMonth, metricLabels, planDetails, yen } from "@/lib/advertising/model";
 import { readPublicAdvertising } from "@/lib/advertising/repository";
@@ -10,6 +11,13 @@ export const metadata: Metadata = { title, description, alternates: { canonical:
 export const dynamic = "force-dynamic";
 const shell = "mx-auto max-w-[1080px] px-4 sm:px-6";
 const button = "inline-flex min-h-12 items-center rounded-full bg-[#a43a63] px-6 text-sm font-bold text-white hover:bg-[#873252]";
+
+const publishingSteps = [
+  { title: "お申し込み", timing: "前月20日まで", description: "フォームから掲載希望のプランと時期をお知らせください。", Icon: Send },
+  { title: "お見積もり・ご入金", timing: "前月25日まで", description: "メールで掲載条件とお見積もりをご確認いただき、ご入金と広告素材の提出をお願いします。", Icon: FileText },
+  { title: "素材確認・掲載準備", timing: "前月26日〜月末", description: "運営者が素材の内容や権利を確認し、掲載を準備します。", Icon: ClipboardCheck },
+  { title: "掲載開始", timing: "契約月の1日", description: "ご契約の掲載枠でWeb広告の表示を開始します。", Icon: Megaphone },
+] as const;
 
 const faq = [
   ["個人経営の店舗でも申し込めますか？", "はい。個人経営の店舗や事業者からもご相談いただけます。掲載前に内容を確認します。"],
@@ -76,15 +84,29 @@ export default async function AdvertisingPage() {
         </section>
         <AdvertisingOffers plans={data.plans} follower={data.follower} availability={data.availability} industries={data.categories} siteKey={siteKey} accepting={accepting}
         afterAvailability={<>
-        <section>
+        <section id="publishing-flow" className="scroll-mt-24">
           <h2 className="text-2xl font-black">掲載までの流れ</h2>
-          <ol className="mt-3 list-decimal space-y-1 pl-6">
-            <li>前月20日までを目安に、掲載希望をフォームからお送りください。</li>
-            <li>メールで掲載条件と見積もりを確認し、通常は前月25日までに入金と素材提出をお願いします。</li>
-            <li>運営者が素材の権利・内容を確認し、26日から月末に掲載を準備します。</li>
-            <li>Web広告は契約月の1日から掲載します。契約は満了時に終了し、更新はメールでご相談いただけます。</li>
+          <p className="mt-2 text-sm text-ink/80">Web広告の掲載日から逆算した目安です。</p>
+          <ol className="mt-4 grid gap-x-6 gap-y-8 lg:grid-cols-4">
+            {publishingSteps.map(({ title, timing, description, Icon }, index) => (
+              <li key={title} className="relative flex min-w-0 gap-3 rounded-2xl border border-pink/20 bg-[#fff6f9] p-4 lg:flex-col">
+                <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#923550]">
+                  <Icon size={21} aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#923550]">{timing}</p>
+                  <h3 className="text-base font-black leading-6">{title}</h3>
+                  <p className="mt-1 text-sm leading-6">{description}</p>
+                </div>
+                {index < publishingSteps.length - 1 && <>
+                  <ChevronDown aria-hidden="true" size={20} className="absolute -bottom-7 left-6 text-[#923550] lg:hidden" />
+                  <ChevronRight aria-hidden="true" size={20} className="absolute -right-[23px] top-1/2 hidden -translate-y-1/2 text-[#923550] lg:block" />
+                </>}
+              </li>
+            ))}
           </ol>
-          <p className="mt-3 text-sm">Instagramは原則として提供素材を使用し、公開前の修正1回を含みます。正確な情報や体験に基づき、PR表記と必要なタイアップラベルを利用します。公開後の修正は事実誤認などに限り、投稿素材の二次利用は別途合意します。</p>
+          <p className="mt-3 text-sm">Web広告の契約は満了時に終了し、更新はメールでご相談いただけます。</p>
+          <p className="mt-2 text-sm">Instagramは原則として提供素材を使用し、公開前の修正1回を含みます。正確な情報や体験に基づき、PR表記と必要なタイアップラベルを利用します。公開後の修正は事実誤認などに限り、投稿素材の二次利用は別途合意します。</p>
         </section>
         <section>
           <h2 className="text-2xl font-black">広告効果レポート</h2>
