@@ -12,6 +12,8 @@ import { OfficialNotice } from "@/components/official-notice";
 import { RakutenBanner } from "@/components/rakuten-banner";
 import { RakutenPrSection } from "@/components/rakuten-pr-section";
 import { ArticleRakutenBody } from "@/components/article-rakuten-body";
+import { SponsorSlot } from "@/components/advertising/sponsor-slots";
+import { readPlacements } from "@/lib/advertising/repository";
 import { getPublicRakutenPrPlacement } from "@/lib/rakuten-pr-data";
 import { getPublicArticleRakutenPr } from "@/lib/rakuten-article-data";
 import { getPublicArticleRakutenBanner } from "@/lib/rakuten-article-banner-data";
@@ -120,8 +122,9 @@ export default async function ArticleDetailPage({
   const articleUrl = siteUrl(`/articles/${article.slug}`);
   const coverImageUrl = publicArticleImageUrl(article.coverImageUrl);
   const preparedContent = prepareArticleContent(article.contentHtml, article.title);
-  const [topBanner, inlineProducts, sharedProducts] = await Promise.all([
+  const [topBanner, inlineProducts, sharedProducts, sponsorship] = await Promise.all([
     getPublicArticleRakutenBanner(article), getPublicArticleRakutenPr(article), getPublicRakutenPrPlacement("home-pickup"),
+    article.guide ? readPlacements("article-end") : [],
   ]);
   const datedStatus = datedArticleStatus(article.slug);
   const datedContentNotice = datedStatus
@@ -207,6 +210,7 @@ export default async function ArticleDetailPage({
       />
       <ArticlePreview
         title={article.title}
+        disclosure={article.travel?.disclosure}
         excerpt={article.excerpt}
         coverImageUrl={coverImageUrl}
         coverImageCredit={normalizeArticleImageCredit(article.contentJson.coverImageCredit)}
@@ -223,7 +227,9 @@ export default async function ArticleDetailPage({
         datedContentNotice={datedContentNotice}
         topContent={<>{article.guide && <nav aria-label="攻略ガイドの案内" className="mb-5 flex flex-wrap gap-3"><Link href="/guides" className="inline-flex min-h-11 items-center rounded-xl border border-pink/20 bg-white px-4 text-[13px] font-bold text-pink">攻略ガイド一覧に戻る</Link><Link href="/daily-schedule" className="inline-flex min-h-11 items-center rounded-xl border border-pink/20 bg-white px-4 text-[13px] font-bold text-pink">スケジュールを見る</Link></nav>}{topBanner && <RakutenBanner banner={topBanner} />}</>}
         bodyContent={<ArticleRakutenBody html={preparedContent.html} promotion={inlineProducts} />}
-        endContent={sharedProducts ? <RakutenPrSection placement={sharedProducts} twoColumns className="" /> : undefined}
+        endContent={sponsorship[0] ? (
+          <SponsorSlot {...sponsorship[0]} fallback={sharedProducts ? <RakutenPrSection placement={sharedProducts} twoColumns className="" /> : undefined} />
+        ) : sharedProducts ? <RakutenPrSection placement={sharedProducts} twoColumns className="" /> : undefined}
       />
       {article.travel?.showHotelGuide && <HotelGuideCta source="article" />}
       <div className="article-print-hidden mx-auto max-w-[920px] px-4 pb-12 sm:px-7">

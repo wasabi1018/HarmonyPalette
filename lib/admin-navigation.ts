@@ -148,6 +148,14 @@ export const adminSections: readonly AdminSection[] = [
     tone: "lavender",
   },
   {
+    href: "/admin/advertising",
+    label: "広告事業",
+    icon: ShoppingBag,
+    title: "広告事業",
+    description: "スポンサー契約、広告素材、入金とレポートを管理",
+    tone: "lavender",
+  },
+  {
     href: "/admin/rakuten",
     label: "楽天API設定",
     icon: Settings,

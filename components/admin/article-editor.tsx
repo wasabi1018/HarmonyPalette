@@ -1205,7 +1205,7 @@ export function ArticleEditor({
 
         <aside className="bg-[#fffcfd] px-4 py-6 sm:px-6 xl:px-5">
           <div className="mx-auto max-w-[850px] xl:sticky xl:top-[88px] xl:max-w-none">
-            {!guideFields.enabled && <ArticleTravelFields value={travel} onChange={value => { setTravel(value); markDirty(); }} />}
+            <ArticleTravelFields value={travel} onChange={value => { setTravel(value); markDirty(); }} showHotelGuideOption={!guideFields.enabled} />
             <ArticleQualityPanel
               report={qualityReport}
               checkingLinks={checkingLinks}
@@ -1685,6 +1685,7 @@ export function ArticleEditor({
         <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#fffafd]">
           <ArticlePreview
             title={title}
+            disclosure={travel.disclosure}
             excerpt={excerpt}
             coverImageUrl={coverImageUrl}
             coverImageCredit={coverImageCredit}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readPlacements } from "@/lib/advertising/repository";
 import { Suspense } from "react";
 import { HomeSections } from "@/components/home-sections";
 import { SiteEventTracker } from "@/components/site-event-tracker";
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function HomePage() {
+  const advertising = readPlacements("home-schedule", "home-latest");
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -61,6 +63,6 @@ export default async function HomePage() {
   } catch {
     latestArticles = [];
   }
-  const [initialScheduleData, initialCharacterData, initialOperatingDayData] = await initialDataPromise;
-  return <><Suspense fallback={null}><SiteEventTracker eventName="home_page_view" sessionKey="home-view" /></Suspense><HomeSections latestArticles={latestArticles} instagramPostUrls={instagramPostUrls} guideCards={guideCards} initialScheduleData={initialScheduleData} initialCharacterData={initialCharacterData} initialOperatingDayData={initialOperatingDayData} rakutenPr={rakutenPr} rakutenBanner={rakutenBanner} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} /></>;
+  const [[initialScheduleData, initialCharacterData, initialOperatingDayData], [shopAds, bannerAds]] = await Promise.all([initialDataPromise, advertising]);
+  return <><Suspense fallback={null}><SiteEventTracker eventName="home_page_view" sessionKey="home-view" /></Suspense><HomeSections latestArticles={latestArticles} instagramPostUrls={instagramPostUrls} guideCards={guideCards} initialScheduleData={initialScheduleData} initialCharacterData={initialCharacterData} initialOperatingDayData={initialOperatingDayData} rakutenPr={rakutenPr} rakutenBanner={rakutenBanner} shopAds={shopAds} bannerAds={bannerAds} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} /></>;
 }

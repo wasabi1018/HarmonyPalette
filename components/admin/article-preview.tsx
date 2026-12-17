@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 type ArticlePreviewProps = {
   title: string;
+  disclosure?: string;
   excerpt: string;
   coverImageUrl: string;
   coverImageCredit?: ArticleImageCredit;
@@ -38,6 +39,7 @@ function dateKey(value: string) {
 
 export function ArticlePreview({
   title,
+  disclosure,
   excerpt,
   coverImageUrl,
   coverImageCredit,
@@ -97,6 +99,7 @@ export function ArticlePreview({
           <h1 className="mt-5 font-display text-[30px] font-semibold leading-[1.45] text-ink sm:text-[42px]">
             {title || "無題の記事"}
           </h1>
+          {disclosure && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-pink/15 bg-white px-4 py-2 text-sm leading-6 text-ink/80"><strong>PR記事</strong>　{disclosure}</p>}
           {excerpt && (
             <p className="mx-auto mt-4 max-w-[680px] text-[13px] font-bold leading-7 text-ink/55">
               {excerpt}

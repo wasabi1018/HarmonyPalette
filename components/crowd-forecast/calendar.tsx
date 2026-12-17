@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -84,8 +84,10 @@ function DayDetail({ day, titleId }: { day: PublicDay; titleId: string }) {
 }
 export function CrowdForecastCalendar({
   forecast,
+  afterCalendar,
 }: {
   forecast: PublicForecast;
+  afterCalendar?: ReactNode;
 }) {
   const [month, setMonth] = useState(forecast.months[0]);
   const [selected, setSelected] = useState(forecast.today),
@@ -155,6 +157,7 @@ export function CrowdForecastCalendar({
           <DayDetail day={selectedDay} titleId="desktop-day-title" />
         </aside>
       </div>
+      {afterCalendar}
       <section className={styles.about}>
         <h2>混雑予想について</h2>
         <p>

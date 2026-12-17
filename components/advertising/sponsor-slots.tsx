@@ -1,0 +1,259 @@
+"use client";
+
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { shuffled, type Creative, type Placement } from "@/lib/advertising/model";
+
+type Event = { id: string; placement: Placement; token: string; type: "click" | "impression"; click?: string };
+type Tracking = ReturnType<typeof makeTracking>;
+function makeTracking(placement: Placement) {
+  let view: string;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const seen = new Set<string>();
+  const pending: Event[] = [];
+  function flush(exit = false) {
+    clearTimeout(timer);
+    if (!pending.length) return;
+    const events = pending.splice(0, 30);
+    const body = JSON.stringify({ view, events });
+    if (exit && navigator.sendBeacon?.("/api/advertising/events", new Blob([body], { type: "application/json" }))) return;
+    const send = () => fetch("/api/advertising/events", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true });
+    void send().then((res) => { if (res.status >= 500) return send(); }).catch(() => send().catch(() => undefined));
+    if (pending.length) flush(exit);
+  }
+  return {
+    flush,
+    send(ad: Creative, type: Event["type"]) {
+      if (!ad.token || !globalThis.crypto?.randomUUID) return;
+      if (type === "impression") {
+        if (seen.has(ad.id)) return;
+        seen.add(ad.id);
+      }
+      view ??= crypto.randomUUID();
+      pending.push({ id: ad.id, placement, token: ad.token, type, ...(type === "click" ? { click: crypto.randomUUID() } : {}) });
+      if (type === "click") flush(true);
+      else { clearTimeout(timer); timer = setTimeout(() => flush(), 450); }
+    },
+  };
+}
+
+function useTracking(placement?: Placement, preview?: boolean) {
+  const [tracking] = useState(() => placement && !preview ? makeTracking(placement) : undefined);
+  useEffect(() => {
+    if (!tracking) return;
+    const flush = () => tracking.flush(true);
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [tracking]);
+  return tracking;
+}
+
+function useImpression(ad: Creative, tracking: Tracking | undefined, active: boolean) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!active || !tracking || !element || !window.IntersectionObserver) return;
+    let visible = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      clearTimeout(timer);
+      if (visible && document.visibilityState === "visible") timer = setTimeout(() => {
+        if (visible && document.visibilityState === "visible") tracking.send(ad, "impression");
+      }, 1000);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      const next = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      if (next !== visible) { visible = next; check(); }
+    }, { threshold: [0.5] });
+    observer.observe(element);
+    document.addEventListener("visibilitychange", check);
+    return () => { observer.disconnect(); clearTimeout(timer); document.removeEventListener("visibilitychange", check); };
+  }, [active, ad, tracking]);
+  return ref;
+}
+
+function AdImage({ ad, className }: { ad: Creative; className: string }) {
+  return ad.image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={ad.image} alt={ad.alt} loading="lazy" decoding="async" className={className} />
+  ) : <span aria-hidden className={className + " block bg-gradient-to-br from-[#ffe6ed] to-[#e8e2fb]"} />;
+}
+
+function textOnColor(hex: string) {
+  const channels = (hex.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)?.slice(1) ?? ["ff", "f0", "f5"])
+    .map((part) => parseInt(part, 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const [red, green, blue] = channels;
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#201a23" : "#ffffff";
+}
+
+function AdLink({ ad, active = true, tracking }: { ad: Creative; active?: boolean; tracking?: Tracking }) {
+  const ref = useImpression(ad, tracking, active);
+  const shop = ad.mode === "shop";
+  return (
+    <a ref={ref} href={ad.href || undefined} tabIndex={active && ad.href ? undefined : -1} aria-hidden={!active || undefined}
+      target={ad.href ? "_blank" : undefined} rel="sponsored nofollow noopener noreferrer"
+      onClick={() => active && tracking?.send(ad, "click")} onAuxClick={(event) => { if (active && event.button === 1) tracking?.send(ad, "click"); }}
+      className={"block overflow-hidden rounded-xl border border-pink/15 bg-white text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pink " + (shop ? "flex h-full flex-col" : "")}>
+      {shop ? <>
+        <AdImage ad={ad} className="aspect-[4/3] w-full object-cover" />
+        <div className="flex flex-1 flex-col px-3 py-2.5">
+          <p className="truncate text-[11px] font-bold text-[#a43a63]">{ad.category}</p>
+          <p className="mt-1 line-clamp-2 min-h-10 text-sm font-black leading-5">{ad.name}</p>
+          <p className="mt-1 line-clamp-4 min-h-[4.5rem] text-xs leading-[18px]">{ad.description}</p>
+          {ad.offer && <p className="line-clamp-2 text-xs font-bold text-[#a43a63]">{ad.offer}</p>}
+          <p className="mt-auto pt-2 text-xs font-bold text-[#a43a63]">詳しく見る →</p>
+        </div>
+      </> : ad.mode === "template" ?
+        <div className="grid aspect-[3/1] grid-cols-[38%_62%] overflow-hidden" style={{ backgroundColor: ad.color, color: textOnColor(ad.color) }}>
+          <AdImage ad={ad} className="h-full min-h-0 w-full object-cover" />
+          <div className="flex min-w-0 flex-col justify-center gap-0.5 px-2 sm:gap-1 sm:px-5">
+            <p className="truncate text-[10px] font-bold sm:text-sm">{ad.name}</p>
+            <p className="line-clamp-2 text-[clamp(12px,3vw,26px)] font-black leading-tight">{ad.description}</p>
+            <p className="truncate text-[10px] sm:text-sm">{ad.subcopy}</p>
+          </div>
+        </div>
+        : <AdImage ad={ad} className="aspect-[3/1] w-full object-cover" />}
+    </a>
+  );
+}
+
+function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, tracking }: {
+  ads: Creative[]; current: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; tracking?: Tracking;
+}) {
+  // Server rendering and hydration start from the same data. Shuffle once after mount.
+  const firstOrder = useRef(ads.map((ad) => ad.id));
+  const [order, setOrder] = useState(firstOrder.current);
+  useEffect(() => { if (!preview) setOrder(shuffled(firstOrder.current)); }, [preview]);
+  const ordered = order.flatMap((id) => current.find((ad) => ad.id === id) ?? []);
+  if (placement === "home-schedule") {
+    return (
+      <section aria-label="周辺のおすすめスポット（広告）" className="mx-auto w-full min-w-0 max-w-[1200px] px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-black text-ink">周辺のおすすめスポット</h2>
+          <span className="shrink-0 text-xs text-ink/70">広告／PR</span>
+        </div>
+        {ordered.length > 1 && <p className="mb-2 text-xs text-ink/70">横にスクロールしてさらに見る</p>}
+        <ul className="flex max-w-full snap-x snap-proximity gap-3 overflow-x-auto pb-2" aria-label="広告店舗">
+          {ordered.map((ad) => <li key={ad.id} className="w-[min(180px,58vw)] shrink-0 snap-start"><AdLink ad={ad} tracking={tracking} /></li>)}
+        </ul>
+      </section>
+    );
+  }
+  return <Banner key={current.map((ad) => ad.id).join(",")} ads={ordered} intervalMs={intervalMs} tracking={tracking} preview={preview} />;
+}
+
+function Banner({ ads, intervalMs, tracking, preview }: { ads: Creative[]; intervalMs: number; tracking?: Tracking; preview?: boolean }) {
+  const [index, setIndex] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [tab, setTab] = useState(false);
+  const [reduced, setReduced] = useState(true);
+  const [animate, setAnimate] = useState(false);
+  const region = useRef<HTMLDivElement>(null);
+  const touch = useRef<number | null>(null);
+  const suppressClick = useRef(false);
+  const size = ads.length;
+  const multiple = size > 1;
+  const liveIndex = (index - 1 + size) % size;
+  useEffect(() => {
+    const el = region.current;
+    if (!el || !multiple) return;
+    const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting)) : null;
+    observer?.observe(el);
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    const visibility = () => setTab(document.visibilityState === "visible");
+    const motion = () => setReduced(mq.matches);
+    visibility();
+    motion();
+    document.addEventListener("visibilitychange", visibility);
+    mq.addEventListener("change", motion);
+    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange", visibility); mq.removeEventListener("change", motion); };
+  }, [multiple]);
+  useEffect(() => {
+    if (index > 0 && index <= size) return;
+    const timer = setTimeout(() => { setAnimate(false); setIndex(index === 0 ? size : 1); }, reduced ? 0 : 420);
+    return () => clearTimeout(timer);
+  }, [index, reduced, size]);
+  useEffect(() => {
+    if (!multiple || paused || hover || focused || touching || !visible || !tab || reduced || preview || index < 1 || index > size) return;
+    const timer = setTimeout(() => { setAnimate(true); setIndex(index + 1); }, intervalMs);
+    return () => clearTimeout(timer);
+  }, [multiple, paused, hover, focused, touching, visible, tab, reduced, preview, index, size, intervalMs]);
+  function move(next: number) {
+    if (index < 1 || index > size) return;
+    setAnimate(!reduced);
+    setIndex(next);
+  }
+  return (
+    <section aria-label="スポンサーバナー" className="mx-auto w-full min-w-0 max-w-[776px] px-4 py-5 sm:px-6">
+      <p className="mb-1 text-right text-xs text-ink/70">広告／PR</p>
+      <div ref={region} className="overflow-hidden rounded-xl" style={{ touchAction: "pan-y" }}
+        onPointerEnter={(event) => { if (event.pointerType === "mouse" && matchMedia("(hover: hover)").matches) setHover(true); }}
+        onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+        onPointerDown={(event) => { if (multiple) { touch.current = event.clientX; suppressClick.current = false; setTouching(true); } }}
+        onPointerLeave={() => { setHover(false); touch.current = null; setTouching(false); }}
+        onPointerCancel={() => { touch.current = null; setTouching(false); }}
+        onPointerUp={(event) => {
+          const delta = touch.current === null ? 0 : event.clientX - touch.current;
+          touch.current = null;
+          setTouching(false);
+          if (Math.abs(delta) > 40) { suppressClick.current = true; move(index + (delta < 0 ? 1 : -1)); }
+        }}
+        onClickCapture={(event) => { if (suppressClick.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
+        {multiple ? (
+          <div className="flex" style={{ transform: "translateX(-" + index * 100 + "%)", transition: animate && !reduced ? "transform 400ms ease" : undefined }}>
+            {[ads[size - 1], ...ads, ads[0]].map((ad, item) => (
+              <div key={ad.id + ":" + item} className="w-full shrink-0" inert={item !== index}>
+                <AdLink ad={ad} active={item === index} tracking={item === 0 || item > size ? undefined : tracking} />
+              </div>
+            ))}
+          </div>
+        ) : <AdLink ad={ads[0]} tracking={tracking} />}
+      </div>
+      {multiple && <div className="flex items-center justify-center gap-1 text-ink"
+        onPointerEnter={(event) => { if (event.pointerType === "mouse" && matchMedia("(hover: hover)").matches) setHover(true); }}
+        onPointerLeave={() => setHover(false)}>
+        <button type="button" aria-label="前の広告" onClick={() => move(index - 1)} className="grid size-11 place-items-center"><ChevronLeft size={20} /></button>
+        {ads.map((ad, item) => (
+          <button key={ad.id} type="button" aria-label={String(item + 1) + "番目の広告"} aria-current={liveIndex === item || undefined} onClick={() => move(item + 1)} className="grid h-11 w-8 place-items-center">
+            <span className={"size-2.5 rounded-full " + (liveIndex === item ? "bg-[#a43a63]" : "bg-ink/25")} />
+          </button>
+        ))}
+        <button type="button" aria-label="次の広告" onClick={() => move(index + 1)} className="grid size-11 place-items-center"><ChevronRight size={20} /></button>
+        {!preview && <button type="button" aria-label={paused ? "自動切り替えを再開" : "自動切り替えを一時停止"} disabled={reduced} onClick={() => setPaused(!paused)} className={"grid size-11 place-items-center " + (reduced ? "invisible" : "")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
+      </div>}
+    </section>
+  );
+}
+
+export function SponsorSlot({ ads, placement, intervalMs, preview, recruitment, fallback }: {
+  ads: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; recruitment?: boolean; fallback?: React.ReactNode;
+}) {
+  const tracking = useTracking(placement, preview);
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    if (preview || !ads.some((ad) => ad.expiresAt)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      clearTimeout(timer);
+      const now = Date.now();
+      setClock(now);
+      const next = Math.min(...ads.flatMap((ad) => {
+        const expires = ad.expiresAt ? Date.parse(ad.expiresAt) : 0;
+        return expires > now ? [expires] : [];
+      }));
+      if (Number.isFinite(next)) timer = setTimeout(update, Math.min(next - now + 10, 86400000));
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
+  }, [ads, preview]);
+  const current = !preview && clock ? ads.filter((ad) => !ad.expiresAt || Date.parse(ad.expiresAt) > clock) : ads;
+  if (!current.length) return fallback ?? (recruitment ? <p className="mx-auto max-w-[776px] px-4 py-4 text-sm"><Link href="/advertising" className="font-bold text-[#a43a63] underline">Harmony Paletteでは広告掲載を募集しています</Link></p> : null);
+  return <OrderedSlot key={ads.map((ad) => ad.id).join(",")} ads={ads} current={current} placement={placement} intervalMs={intervalMs} preview={preview} tracking={tracking} />;
+}
