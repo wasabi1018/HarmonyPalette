@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, ClipboardCheck, FileText, Megaphone, Send } from "lucide-react";
 import { AdvertisingOffers } from "@/components/advertising/advertising-offers";
+import { AdvertisingReportOverview } from "@/components/advertising/advertising-report-overview";
 import { addMonths, jstDay, jstMonth, metricLabels, planDetails, yen } from "@/lib/advertising/model";
 import { readPublicAdvertising } from "@/lib/advertising/repository";
 
@@ -108,10 +109,7 @@ export default async function AdvertisingPage() {
           <p className="mt-3 text-sm">Web広告の契約は満了時に終了し、更新はメールでご相談いただけます。</p>
           <p className="mt-2 text-sm">Instagramは原則として提供素材を使用し、公開前の修正1回を含みます。正確な情報や体験に基づき、PR表記と必要なタイアップラベルを利用します。公開後の修正は事実誤認などに限り、投稿素材の二次利用は別途合意します。</p>
         </section>
-        <section>
-          <h2 className="text-2xl font-black">広告効果レポート</h2>
-          <p className="mt-3">広告の50%以上が表示中のタブで1秒以上見えた場合に、同じページ表示の広告・掲載位置ごとに1回を計上します。クリック数とCTR（クリック数÷表示回数）を併記し、初回8日、毎月15日、翌月1日のレポートをメールでお届けします。</p>
-        </section>
+        <AdvertisingReportOverview />
         {data.campaigns.length > 0 && <section className="rounded-2xl bg-[#fff3e9] p-5"><h2 className="text-2xl font-black">初期スポンサー募集</h2>
           {data.campaigns.map((campaign) => <p key={campaign.id} className="mt-2">{planDetails[campaign.plan_id][0]} {campaign.first_month_only ? "初月" : "月額"}{yen(Math.max(0, (data.plans.find((plan) => plan.id === campaign.plan_id)?.amounts["1"] ?? 0) - campaign.discount))}（税込）。{campaign.ends_on}まで、限定{campaign.capacity}件。{campaign.new_only ? "新規広告主が対象です。" : ""}</p>)}</section>}
         <section><h2 className="text-2xl font-black">よくある質問</h2><div className="mt-3 divide-y divide-pink/15 border-y border-pink/15">

@@ -77,9 +77,9 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
   return <>
     <section id="plans" className="scroll-mt-24">
       <h2 className="text-2xl font-black">広告掲載・PRプラン</h2>
-      <div className="mt-3 flex flex-wrap gap-2" aria-label="広告プランの種類">
+      <div role="group" aria-label="広告プランの種類" className="mt-3 grid w-full max-w-[520px] grid-cols-[minmax(0,0.76fr)_minmax(0,1.05fr)_minmax(0,1.19fr)] gap-1.5 sm:gap-2">
         {categories.map(([key, label]) => <button key={key} type="button" aria-pressed={key === category} onClick={() => setCategory(key)}
-          className={"min-h-11 rounded-full border px-4 text-sm font-bold " + (key === category ? "border-[#a43a63] bg-[#a43a63] text-white" : "border-pink/20 bg-white")}>{label}</button>)}
+          className={"min-h-11 rounded-full border px-1 py-1.5 text-xs font-bold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a43a63] focus-visible:ring-offset-2 sm:px-3 sm:text-sm " + (key === category ? "border-[#a43a63] bg-[#a43a63] text-white" : "border-pink/20 bg-white text-ink hover:bg-[#fff2f7]")}>{label}</button>)}
       </div>
       {category !== "web" && <p className="mt-3 text-sm leading-7">
         {follower ? "料金算定の基準 " + follower.count.toLocaleString("ja-JP") + "人（" + jstDay(new Date(follower.acquired_at)) + "取得" + (Date.now() - Date.parse(follower.acquired_at) > 7 * 86400000 ? "・参考価格" : "") + "）" : "フォロワー数は正式見積もり時に確認します。"}
