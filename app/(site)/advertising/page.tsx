@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SponsorSlot } from "@/components/advertising/sponsor-slots";
 import { AdvertisingOffers } from "@/components/advertising/advertising-offers";
-import { addMonths, jstDay, jstMonth, metricLabels, planDetails, yen, type Creative } from "@/lib/advertising/model";
+import { addMonths, jstDay, jstMonth, metricLabels, planDetails, yen } from "@/lib/advertising/model";
 import { readPublicAdvertising } from "@/lib/advertising/repository";
 
 const title = "広告掲載・スポンサー募集";
@@ -31,8 +30,6 @@ const faq = [
   ["キャンセルできますか？", "キャンセルの可否と費用は、正式契約前にご案内します。掲載開始後の広告主都合の取消は、原則として返金対象外です。"],
   ["写真や動画を二次利用できますか？", "二次利用は別途契約です。利用媒体・期間・範囲をご相談ください。"],
 ];
-
-const example: Creative = { id: "sample-shop", mode: "shop", name: "ひなたの森カフェ", category: "カフェ・飲食店", description: "お出かけの途中に。家族で楽しめるランチと季節のおやつ。", subcopy: "", alt: "カフェのフレンチトーストのイメージ", offer: "サンプル特典付き", credit: "", color: "#fff0f5", href: "", image: "/advertising/sample-cafe.webp" };
 
 export default async function AdvertisingPage() {
   const data = await readPublicAdvertising();
@@ -78,12 +75,6 @@ export default async function AdvertisingPage() {
           </> : <p className="mt-3">確認済みの月間実績は準備中です。</p>}
         </section>
         <AdvertisingOffers plans={data.plans} follower={data.follower} availability={data.availability} industries={data.categories} siteKey={siteKey} accepting={accepting}
-          samples={<section id="samples" className="scroll-mt-24">
-          <h2 className="text-2xl font-black">広告の掲載イメージ</h2>
-          <p className="mt-2 text-sm">架空の店舗とイメージ写真を使ったサンプルです。Web PR記事は記事冒頭にPR表記を表示します。</p>
-          <div className="mt-3 rounded-2xl border border-pink/15 bg-[#fffbfd]"><SponsorSlot placement="home-schedule" ads={[example, { ...example, id: "sample-inn", name: "月灯りの宿", category: "ホテル・旅館", alt: "緑を望む和室のイメージ", image: "/advertising/sample-inn.webp", description: "旅の夜は畳の客室で。ご家族でゆったり過ごせます。", offer: "" }]} preview />
-          <SponsorSlot placement="home-latest" ads={[{ ...example, id: "sample-banner", mode: "template", description: "旅の途中に、ほっとひと息", subcopy: "季節のランチとおやつ" }]} preview /></div>
-        </section>}
         afterAvailability={<>
         <section>
           <h2 className="text-2xl font-black">掲載までの流れ</h2>

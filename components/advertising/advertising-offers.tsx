@@ -4,6 +4,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { deadline, isPlan, jstDay, planDetails, planMonths, quotePrice, webKind, yen, type Follower, type Plan, type PlanId } from "@/lib/advertising/model";
+import { AdvertisingPlanPreview } from "./advertising-plan-preview";
 
 const categories = [["web", "Web広告"], ["instagram", "Instagram広告"], ["set", "Web＋Instagram"]] as const;
 const field = "min-h-11 w-full rounded-xl border border-pink/25 bg-white px-3 py-2 text-ink";
@@ -12,9 +13,9 @@ const box = "rounded-2xl border border-pink/15 bg-white p-4 sm:p-5";
 type Available = { month: string; shop: number; banner: number };
 type Turnstile = { render: (node: HTMLElement, options: Record<string, unknown>) => string; reset: (id: string) => void; remove: (id: string) => void };
 
-export function AdvertisingOffers({ plans, follower, availability, industries, siteKey, accepting, samples, afterAvailability }: {
+export function AdvertisingOffers({ plans, follower, availability, industries, siteKey, accepting, afterAvailability }: {
   plans: Plan[]; follower: Follower | null; availability: Available[]; industries: string[]; siteKey: string; accepting: boolean;
-  samples: ReactNode; afterAvailability: ReactNode;
+  afterAvailability: ReactNode;
 }) {
   const [category, setCategory] = useState<typeof categories[number][0]>("web");
   const [selected, setSelected] = useState<PlanId>("shop");
@@ -84,6 +85,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
         {follower ? "料金算定の基準 " + follower.count.toLocaleString("ja-JP") + "人（" + jstDay(new Date(follower.acquired_at)) + "取得" + (Date.now() - Date.parse(follower.acquired_at) > 7 * 86400000 ? "・参考価格" : "") + "）" : "フォロワー数は正式見積もり時に確認します。"}
         {" "}すべて税込。現地訪問・撮影・交通費・体験費等は個別にお見積もりします。
       </p>}
+      <p className="mt-3 text-sm text-ink/75">掲載イメージは、架空の店舗を例にしています。</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {(Object.keys(planDetails) as PlanId[]).filter((id) => planDetails[id][1] === category).map((id) => {
           const [name, , content, place, metrics] = planDetails[id];
@@ -92,12 +94,13 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
           const rate = plans.find((row) => row.id === id)?.follower_half_yen;
           const isSet = id.startsWith("set-");
           const monthsLabel = webKind(id) ? (durations.length > 1 ? durations.join("・") + "か月" : "1か月") : id === "ig-story" ? "24時間" : id.startsWith("ig-") && id !== "ig-visit" ? "フィード・リールは原則6か月以上、ストーリーズは24時間" : "個別にご相談";
-          return <article key={id} className={box}>
+          return <article key={id} className={box + " min-w-0"}>
             <h3 className="text-lg font-black">{name}</h3>
             <p className="mt-1 text-xl font-black text-[#a43a63]">{base ? (webKind(id) && !isSet ? "月額" : "") + yen(base.total) + (id.startsWith("article-") ? "〜" : "") + "（税込）" : "お見積もり"}</p>
             {rate != null && <p className="text-xs">Instagram分の基本料金はフォロワー数 × {rate / 2}円です。</p>}
             <p className="mt-2 text-sm leading-6">{content}</p>
             <dl className="my-3 grid grid-cols-[4rem_1fr] gap-1.5 text-sm"><dt className="font-bold">掲載場所</dt><dd>{place}</dd><dt className="font-bold">掲載期間</dt><dd>{monthsLabel}</dd><dt className="font-bold">効果測定</dt><dd>{metrics}</dd></dl>
+            <AdvertisingPlanPreview plan={id} />
             {isSet && id !== "set-experience" && <p className="mb-2 text-sm">セット割引は初月に適用します。期間終了後はWeb広告だけの継続も可能です。</p>}
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {durations.map((duration) => {
@@ -111,9 +114,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
           </article>;
         })}
       </div>
-      <a href="#samples" className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-[#a43a63] underline">掲載イメージを見る</a>
     </section>
-    {samples}
     <section id="availability" className="scroll-mt-24">
       <h2 className="text-2xl font-black">広告枠の空き状況</h2>
       {available ? <>
