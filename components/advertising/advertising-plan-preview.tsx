@@ -38,7 +38,14 @@ const cafeBanner: Creative = {
 const innBanner: Creative = {
   ...inn, id: "sample-banner-inn", mode: "template", description: "家族でくつろぐ、畳の宿", subcopy: "月灯りの宿で過ごす休日", color: "#f1eee5",
 };
-const shopSamples = [cafe, inn];
+const shopSamples: Creative[] = [
+  cafe,
+  inn,
+  { ...cafe, id: "sample-kitchen", name: "こもれびキッチン", description: "季節の食材を使ったお料理が楽しめるお店。", offer: "" },
+  { ...inn, id: "sample-cottage", name: "森の休日コテージ", category: "貸別荘・民泊", description: "ご家族でのんびり過ごせる貸切のお宿。" },
+  { ...cafe, id: "sample-sweets", name: "おやつ時間", description: "散策の合間に楽しむ、季節のスイーツ。", offer: "" },
+  { ...inn, id: "sample-ryokan", name: "やすらぎ旅館", description: "旅行の疲れを癒やす、落ち着いた和の空間。" },
+];
 const bannerSamples = [cafeBanner, innBanner];
 
 const instagram = {
@@ -88,13 +95,12 @@ function SponsorSample({ format }: { format: "shop" | "banner" }) {
   const [reversed, setReversed] = useState(false);
   const shop = format === "shop";
   const samples = shop ? shopSamples : bannerSamples;
-  // With two samples, the other order always makes the change visible.
-  const ads = reversed ? [samples[1], samples[0]] : samples;
+  const ads = reversed ? [...samples].reverse() : samples;
   return <figure className="min-w-0 rounded-xl bg-white">
     <figcaption className="px-3 pt-3 text-xs font-bold text-[#923550]">{shop ? "Web 店舗紹介カード" : "Web スポンサーバナー"}</figcaption>
     <p className="mx-3 mt-2 text-xs leading-5 text-ink/80">
       {shop
-        ? "ページを開くたびに店舗カードの表示順を抽選します。カードは横にスクロールできます。"
+        ? "ページを開くたびに店舗カードの表示順を抽選します。スマートフォンでは2列で、最大6店舗をまとめて掲載します。"
         : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に自動で切り替わります。"}
     </p>
     <div className="mx-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">

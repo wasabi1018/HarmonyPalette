@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { shuffled, type Creative, type Placement } from "@/lib/advertising/model";
+import styles from "./shop-sponsor.module.css";
 
 type Event = { id: string; placement: Placement; token: string; type: "click" | "impression"; click?: string };
 type Tracking = ReturnType<typeof makeTracking>;
@@ -97,13 +98,15 @@ function AdLink({ ad, active = true, tracking }: { ad: Creative; active?: boolea
       onClick={() => active && tracking?.send(ad, "click")} onAuxClick={(event) => { if (active && event.button === 1) tracking?.send(ad, "click"); }}
       className={"block overflow-hidden rounded-xl border border-pink/15 bg-white text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pink " + (shop ? "flex h-full flex-col" : "")}>
       {shop ? <>
-        <AdImage ad={ad} className="aspect-[4/3] w-full object-cover" />
-        <div className="flex flex-1 flex-col px-3 py-2.5">
-          <p className="truncate text-[11px] font-bold text-[#a43a63]">{ad.category}</p>
-          <p className="mt-1 line-clamp-2 min-h-10 text-sm font-black leading-5">{ad.name}</p>
-          <p className="mt-1 line-clamp-4 min-h-[4.5rem] text-xs leading-[18px]">{ad.description}</p>
+        <div className="relative aspect-[4/3] overflow-hidden">
+          <AdImage ad={ad} className="h-full w-full object-cover" />
+          {ad.category && <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-bold leading-4 text-[#923550]">{ad.category}</span>}
+        </div>
+        <div className="flex flex-1 flex-col px-2.5 py-2">
+          <p className="line-clamp-2 break-words text-sm font-black leading-5">{ad.name}</p>
+          <p className="mt-1 line-clamp-2 min-h-[2rem] break-words text-xs leading-4">{ad.description}</p>
           {ad.offer && <p className="line-clamp-2 text-xs font-bold text-[#a43a63]">{ad.offer}</p>}
-          <p className="mt-auto pt-2 text-xs font-bold text-[#a43a63]">詳しく見る →</p>
+          <p className="mt-auto pt-1.5 text-xs font-bold text-[#a43a63]">詳しく見る →</p>
         </div>
       </> : ad.mode === "template" ?
         <div className="grid aspect-[3/1] grid-cols-[38%_62%] overflow-hidden" style={{ backgroundColor: ad.color, color: textOnColor(ad.color) }}>
@@ -134,10 +137,11 @@ function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, play
           <h2 className="text-lg font-black text-ink">周辺のおすすめスポット</h2>
           <span className="shrink-0 text-xs text-ink/70">広告／PR</span>
         </div>
-        {ordered.length > 1 && <p className="mb-2 text-xs text-ink/70">横にスクロールしてさらに見る</p>}
-        <ul className="flex max-w-full snap-x snap-proximity gap-3 overflow-x-auto pb-2" aria-label="広告店舗">
-          {ordered.map((ad) => <li key={ad.id} className="w-[min(180px,58vw)] shrink-0 snap-start"><AdLink ad={ad} tracking={tracking} /></li>)}
-        </ul>
+        <div className={styles.shopGridContainer}>
+          <ul className={styles.shopGrid} aria-label="広告店舗">
+            {ordered.map((ad) => <li key={ad.id} className="min-w-0"><AdLink ad={ad} tracking={tracking} /></li>)}
+          </ul>
+        </div>
       </section>
     );
   }
