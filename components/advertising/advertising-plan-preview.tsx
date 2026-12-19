@@ -41,10 +41,10 @@ const innBanner: Creative = {
 const shopSamples: Creative[] = [
   cafe,
   inn,
-  { ...cafe, id: "sample-kitchen", name: "こもれびキッチン", description: "季節の食材を使ったお料理が楽しめるお店。", offer: "" },
-  { ...inn, id: "sample-cottage", name: "森の休日コテージ", category: "貸別荘・民泊", description: "ご家族でのんびり過ごせる貸切のお宿。" },
-  { ...cafe, id: "sample-sweets", name: "おやつ時間", description: "散策の合間に楽しむ、季節のスイーツ。", offer: "" },
-  { ...inn, id: "sample-ryokan", name: "やすらぎ旅館", description: "旅行の疲れを癒やす、落ち着いた和の空間。" },
+  { ...cafe, id: "sample-kitchen", name: "こもれびキッチン", description: "季節の食材を使ったお料理が楽しめるお店。", image: "/advertising/sample-kitchen.webp", alt: "和食ランチのイメージ", offer: "" },
+  { ...inn, id: "sample-cottage", name: "森の休日コテージ", category: "貸別荘・民泊", description: "ご家族でのんびり過ごせる貸切のお宿。", image: "/advertising/sample-cottage.webp", alt: "緑に囲まれた貸別荘のイメージ" },
+  { ...cafe, id: "sample-sweets", name: "おやつ時間", description: "散策の合間に楽しむ、季節のスイーツ。", image: "/advertising/sample-sweets.webp", alt: "いちごのショートケーキのイメージ", offer: "" },
+  { ...inn, id: "sample-ryokan", name: "やすらぎ旅館", description: "旅行の疲れを癒やす、落ち着いた和の空間。", image: "/advertising/sample-ryokan.webp", alt: "露天風呂のイメージ" },
 ];
 const bannerSamples = [cafeBanner, innBanner];
 

@@ -104,8 +104,8 @@ function AdLink({ ad, active = true, tracking }: { ad: Creative; active?: boolea
         </div>
         <div className="flex flex-1 flex-col px-2.5 py-2">
           <p className="line-clamp-2 break-words text-sm font-black leading-5">{ad.name}</p>
-          <p className="mt-1 line-clamp-2 min-h-[2rem] break-words text-xs leading-4">{ad.description}</p>
-          {ad.offer && <p className="line-clamp-2 text-xs font-bold text-[#a43a63]">{ad.offer}</p>}
+          <p className="mt-1 min-h-[2rem] break-words text-xs leading-4">{ad.description}</p>
+          {ad.offer && <p className="break-words text-xs font-bold text-[#a43a63]">{ad.offer}</p>}
           <p className="mt-auto pt-1.5 text-xs font-bold text-[#a43a63]">詳しく見る →</p>
         </div>
       </> : ad.mode === "template" ?
