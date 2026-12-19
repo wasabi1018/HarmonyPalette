@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Images, Link2, Play, Shuffle } from "lucide-react";
 import { useState } from "react";
-import type { Creative, PlanId } from "@/lib/advertising/model";
+import { shopDescriptionMaxLength, type Creative, type PlanId } from "@/lib/advertising/model";
 import { SponsorSlot } from "./sponsor-slots";
 
 const formatsByPlan = {
@@ -103,6 +103,7 @@ function SponsorSample({ format }: { format: "shop" | "banner" }) {
         ? "ページを開くたびに店舗カードの表示順を抽選します。スマートフォンでは2列で、最大6店舗をまとめて掲載します。"
         : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に自動で切り替わります。"}
     </p>
+    {shop && <p className="mx-3 mt-1 text-xs font-bold leading-5 text-[#923550]">紹介文は新規登録時に最大{shopDescriptionMaxLength}文字、表示は最大3行です。</p>}
     <div className="mx-3 mt-2 flex flex-col items-start gap-1">
       <button type="button" onClick={() => setReversed((current) => !current)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-pink/30 px-2.5 text-xs font-bold text-[#923550] hover:bg-[#fff2f7]">
         <Shuffle size={14} aria-hidden="true" />別の表示順を試す
