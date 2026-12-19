@@ -88,7 +88,7 @@ test("renders the brand-only PDF without loading a server-default font", async (
 
   const setFont = context.mock.method(PDFDocument.prototype, "font");
   const pdf = await documents.loadDocumentPdf(brandOnlyDocument.id);
-  const fonts = setFont.mock.calls.map((call) => call.arguments[0]);
+  const fonts = setFont.mock.calls.map((call: { arguments: unknown[] }) => call.arguments[0]);
   assert.equal(fonts.length, 1);
   assert.match(String(fonts[0]), /ZenKakuGothicNew-Regular\.ttf$/);
   const text = await readPdfText(pdf.buffer);

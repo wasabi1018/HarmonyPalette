@@ -12,12 +12,15 @@ const contract = {
 };
 const pricing = { plans: [{ id: "banner", amounts: { 1: 5500 }, follower_half_yen: null, first_web_amount: null }], follower: null };
 type Report = { contract: string; type_: string; period_: string; data_: { days: number; renewal?: boolean }; mail: { subject: string; html: string } };
-type Mail = { kind: string; job_key: string };
+type Mail = { kind: string; job_key: string; html: string; recipient: string };
 const reports = new Map<string, Report>();
 const emails = new Map<string, Mail>();
 const jobs = new Set<string>();
 let live = true;
 let currentDay = "2028-02-01";
+let pendingPayment = false;
+let invoiceIssuer: Record<string, unknown> | null = null;
+const bank = { confirmed: true, bank: "サンプル銀行", branch: "本店", accountType: "普通", account: "0001234", accountName: "サンプルメイギ" };
 const settings = { enabled: true, mail_enabled: true, media_enabled: false, payment_reminder_day: 22,
   creative_reminder_day: 23, daily_mail_limit: 90, monthly_mail_limit: 2700 };
 
@@ -28,7 +31,8 @@ function from(table: string) {
     if (write) return { data: null, error: null };
     switch (table) {
       case "advertising_settings": return { data: settings };
-      case "advertising_contracts": return { data: [{ ...contract, state: currentDay.startsWith("2028-03") ? "cancelled" : "approved" }] };
+      case "advertising_contracts": return { data: [{ ...contract, state: pendingPayment ? "agreed" : currentDay.startsWith("2028-03") ? "cancelled" : "approved", paid: pendingPayment ? 1500 : contract.paid }] };
+      case "advertising_documents": return { data: invoiceIssuer ? [{ snapshot: { issuer: invoiceIssuer } }] : [] };
       case "advertising_creatives": return { data: [{ contract_id: contract.id }] };
       case "advertising_reports": {
         const report = reports.get([contract.id, filter.get("kind"), filter.get("period")].join(":"));
@@ -41,7 +45,7 @@ function from(table: string) {
   }
   const chain = {
     select: () => chain, single: () => chain, gt: () => chain, gte: () => chain, lte: () => chain, in: () => chain, neq: () => chain, not: () => chain,
-    limit: () => chain, range: () => chain,
+    limit: () => chain, range: () => chain, order: () => chain,
     eq: (key: string, value: string) => { filter.set(key, value); return chain; },
     upsert: (job: Mail) => { emails.set(job.job_key, job); write = true; return chain; },
     update: () => { write = true; return chain; },
@@ -72,7 +76,7 @@ before(async () => {
   Object.assign(process.env, { RESEND_API_KEY: "test", AD_CONTACT_EMAIL: "owner@example.invalid", AD_FROM_EMAIL: "owner@example.invalid" });
   run = (await import("./jobs")).runAdvertisingCron;
 });
-beforeEach(() => { reports.clear(); jobs.clear(); emails.clear(); live = true; });
+beforeEach(() => { reports.clear(); jobs.clear(); emails.clear(); live = true; pendingPayment = false; invoiceIssuer = null; });
 
 test("runs first, renewal mid-month, and final reports for the previous month exactly once", async () => {
   const attempts = [
@@ -99,4 +103,22 @@ test("does not send publication notices for ads with no eligible placement", asy
   live = false; currentDay = "2028-02-01";
   await run(new Date("2028-02-01T00:00:00Z"));
   assert.equal(emails.size, 0);
+});
+
+test("payment reminder uses the invoice bank details and outstanding amount", async () => {
+  pendingPayment = true; invoiceIssuer = bank; currentDay = "2028-01-22"; live = false;
+  await run(new Date("2028-01-22T00:00:00Z"));
+  const reminder = [...emails.values()].find(mail => mail.kind === "payment-reminder");
+  assert.ok(reminder);
+  assert.match(reminder.html, /4,000円/);
+  assert.match(reminder.html, /0001234/);
+  assert.match(reminder.html, /サンプル銀行/);
+  assert.match(reminder.html, /振込手数料/);
+});
+
+test("alerts the operator instead of sending an incomplete payment notice", async () => {
+  pendingPayment = true; currentDay = "2028-01-22"; live = false;
+  await run(new Date("2028-01-22T00:00:00Z"));
+  assert.equal([...emails.values()].some(mail => mail.kind === "payment-reminder"), false);
+  assert.equal([...emails.values()].find(mail => mail.kind === "payment-review")?.recipient, "owner@example.invalid");
 });

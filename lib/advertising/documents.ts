@@ -1,10 +1,11 @@
 import "server-only";
 import PDFDocument from "pdfkit";
 import { join } from "node:path";
-import { AdvertisingInputError, email, escapeHtml, input, string } from "./input";
+import { AdvertisingInputError, email, input, string } from "./input";
 import { addDays, addMonths, jstDay, planDetails, type PlanId, yen } from "./model";
 import { adDb, checked } from "./repository";
-import { mailEnvelope, mailHtml } from "./mail";
+import { mailEnvelope } from "./mail";
+import { customerMail } from "./mail-template";
 
 export const documentNames = { quote: "見積書", invoice: "請求書", receipt: "領収書" } as const;
 export class AdvertisingDocumentNotFound extends AdvertisingInputError {}
@@ -279,10 +280,15 @@ export async function queueDocument(docId: string, recipient: string) {
   if (address !== email(source.snapshot.advertiser.email)) throw new AdvertisingInputError("書類発行時の広告主メールアドレスを入力してください。");
   const { reply } = mailEnvelope();
   const name = documentNames[source.kind];
+  const message = {
+    quote: { intro: "このたびは広告掲載をご検討いただき、ありがとうございます。ご相談いただいた内容のお見積書を添付いたします。", closing: "掲載内容・料金・有効期限をご確認いただき、ご希望やご不明点がございましたら、このメールにご返信ください。" },
+    invoice: { intro: "このたびは広告掲載をご契約いただき、ありがとうございます。ご契約内容の請求書を添付いたします。", closing: "請求金額・お支払い期限・振込先をご確認のうえ、お手続きをお願いいたします。" },
+    receipt: { intro: "広告掲載料金のご入金を確認いたしました。誠にありがとうございます。領収書を添付いたします。", closing: "ご確認のうえ保管をお願いいたします。" },
+  }[source.kind];
   const result = await adDb().from("advertising_email_jobs").upsert({
     job_key: "document:" + source.id, kind: "document", contract_id: source.contract_id, document_id: source.id,
-    recipient: address, reply_to: reply, subject: "【Harmony Palette】" + name + " " + formatNumber(source),
-    html: mailHtml(name, [["宛先", source.snapshot.advertiser.name], ["書類番号", formatNumber(source)]], "<p>" + escapeHtml(name) + "を添付します。ご確認をお願いいたします。</p>"),
+    recipient: address, reply_to: reply, subject: "【Harmony Palette】広告掲載の" + name + "をお送りします（" + formatNumber(source) + "）",
+    html: customerMail(name, source.snapshot.advertiser.name + " 御中", message.intro, [["書類番号", formatNumber(source)]], { closing: message.closing }),
   }, { onConflict: "job_key", ignoreDuplicates: true });
   if (result.error) throw new Error(result.error.message);
 }

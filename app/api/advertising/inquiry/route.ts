@@ -3,6 +3,7 @@ import { AdvertisingInputError, email, escapeHtml, externalUrl, id, month, numbe
 import { addMonths, isPlan, jstMonth, planDetails, planMonths, quotePrice, webKind, yen } from "@/lib/advertising/model";
 import { adDb, checked, emailFingerprint, readPricing, requestFingerprint } from "@/lib/advertising/repository";
 import { mailEnvelope, mailHtml, processMail } from "@/lib/advertising/mail";
+import { customerMail } from "@/lib/advertising/mail-template";
 import { siteUrl } from "@/lib/site-config";
 import { requestOrigin } from "@/lib/analytics/request";
 
@@ -56,13 +57,15 @@ export async function POST(request: Request) {
     const fields: [string, unknown][] = [
       ["問い合わせ番号", "[[HP_INQUIRY_NUMBER]]"], ["受付日時", new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" }).format(new Date())],
       ["会社名・店舗名", values.name], ["担当者名", values.contact], ["メールアドレス", address], ["希望プラン", planDetails[plan][0]],
+      ["業種", industry],
+      ...([["電話番号", values.phone], ["Webサイト", values.website], ["Instagram", values.instagram]] as [string, unknown][]).filter(([, value]) => Boolean(value)),
       ["掲載希望期間", start ? start.slice(0, 7) + "から" + duration + "か月" : "個別調整"],
       ["概算料金", values.estimate.total === null ? "個別見積もり" : yen(values.estimate.total)], ["基準フォロワー数", values.estimate.follower ?? "対象外・取得待ち"],
       ["問い合わせ内容", values.message],
     ];
     const jobs = [
-      { kind: "inquiry-notice", recipient: env.owner, reply_to: address, subject: "【Harmony Palette】広告掲載のお問い合わせ", html: mailHtml("広告掲載のお問い合わせ", fields, '<p><a href="'+escapeHtml(siteUrl("/admin/advertising"))+'">広告管理を開く</a></p>') },
-      { kind: "inquiry-receipt", recipient: address, reply_to: env.reply, subject: "【Harmony Palette】広告掲載のお問い合わせを受け付けました", html: mailHtml("お問い合わせ受付", [["問い合わせ番号", "[[HP_INQUIRY_NUMBER]]"], ["希望プラン", planDetails[plan][0]]], "<p>運営者が内容を確認し、メールでご連絡します。この時点では契約は成立せず、掲載枠も確保されません。</p>") },
+      { kind: "inquiry-notice", recipient: env.owner, reply_to: address, subject: "【Harmony Palette】広告掲載のお問い合わせ（受付番号 [[HP_INQUIRY_NUMBER]]）", html: mailHtml("広告掲載のお問い合わせ", fields, '<p>管理画面で詳細を確認してください。このメールに返信すると問い合わせ者に返信できます。</p><p><a href="'+escapeHtml(siteUrl("/admin/advertising"))+'">広告管理を開く</a></p>') },
+      { kind: "inquiry-receipt", recipient: address, reply_to: env.reply, subject: "【Harmony Palette】広告掲載のお問い合わせを受け付けました（受付番号 [[HP_INQUIRY_NUMBER]]）", html: customerMail("お問い合わせ受付", values.name + "\n" + values.contact + " 様", "このたびは、Harmony Paletteの広告掲載にお問い合わせいただき、ありがとうございます。以下の内容でお問い合わせを受け付けました。", [["受付番号", "[[HP_INQUIRY_NUMBER]]"], ["ご希望のプラン", planDetails[plan][0]], ["ご希望の掲載期間", start ? start.slice(0, 7) + "から" + duration + "か月" : "個別調整"]], { closing: "運営者が内容を確認し、掲載条件やお見積もりについてメールでご連絡いたします。\nこの時点では契約は成立せず、掲載枠も確保されません。\n追加のご相談や内容の変更は、このメールにご返信ください。\nどうぞよろしくお願いいたします。" }) },
     ];
     const received = checked(await db.rpc("advertising_submit", { inquiry: values, emails: jobs }));
     after(async () => { try { await processMail(inquiry); } catch { console.error("Advertising inquiry email deferred to cron."); } });
