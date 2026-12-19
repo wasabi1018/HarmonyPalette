@@ -20,3 +20,13 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.singleShopPreview {
+  grid-template-columns: minmax(0, 158px);
+}
+
+@container (min-width: 600px) {
+  .singleShopPreview {
+    grid-template-columns: minmax(0, 174px);
+  }
+}

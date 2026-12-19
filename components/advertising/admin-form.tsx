@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { SponsorSlot } from "./sponsor-slots";
-import type { Creative } from "@/lib/advertising/model";
+import { shopDescriptionMaxLength, type Creative } from "@/lib/advertising/model";
 import { creativeImageTypes, prepareCreativeImage } from "@/lib/advertising/creative-image";
 
 export const adminField = "mt-1 min-h-10 w-full min-w-0 rounded-lg border border-ink/20 bg-white px-2.5 py-2 text-sm text-ink";
@@ -95,7 +95,7 @@ export function CreativeUpload({ contract, shop, categories }: { contract: strin
     <label className="text-sm font-bold">店舗名<input required name="name" value={name} maxLength={shop ? 20 : 40} onChange={(e) => setName(e.target.value)} className={adminField} /></label>
     {shop && <label className="text-sm font-bold">カテゴリ<select name="category" required value={category} onChange={(e) => setCategory(e.target.value)} className={adminField}>
       {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-    {mode !== "image" && <label className="text-sm font-bold">{shop ? "紹介文" : "キャッチコピー"}<input required name="description" maxLength={40} value={description} onChange={(e) => setDescription(e.target.value)} className={adminField} /></label>}
+    {mode !== "image" && <label className="text-sm font-bold">{shop ? "紹介文（最大27文字・3行）" : "キャッチコピー"}<input required name="description" maxLength={shop ? shopDescriptionMaxLength : 40} value={description} onChange={(e) => setDescription(e.target.value)} className={adminField} />{shop && <span className="mt-1 block text-xs font-normal text-ink/70">{description.length} / {shopDescriptionMaxLength}文字</span>}</label>}
     {mode === "template" && <><label className="text-sm font-bold">サブコピー<input name="subcopy" maxLength={50} value={subcopy} onChange={(e) => setSubcopy(e.target.value)} className={adminField} /></label>
       <label className="text-sm font-bold">背景色<input type="color" name="color" value={color} onChange={(e) => setColor(e.target.value)} className={adminField} /></label></>}
     {shop && <label className="text-sm font-bold">特典（任意）<input name="offer" maxLength={40} value={offer} onChange={(e) => setOffer(e.target.value)} className={adminField} /></label>}

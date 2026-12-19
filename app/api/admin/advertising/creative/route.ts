@@ -3,6 +3,7 @@ import { adDb, checked } from "@/lib/advertising/repository";
 import { AdvertisingInputError, externalUrl, id, instant, sameOrigin, string } from "@/lib/advertising/input";
 import { audit } from "@/lib/advertising/admin";
 import { creativeImageTypes, maxCreativeImageBytes } from "@/lib/advertising/creative-image";
+import { shopDescriptionMaxLength } from "@/lib/advertising/model";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     const path = contract + "/" + creative + "-" + digest + ".webp";
     const values = {
       id: creative, contract_id: contract, mode, image_path: path, category_id: category, name: string(body.get("name"), mode === "shop" ? 20 : 40),
-      description: string(body.get("description"), 40, mode !== "image"), subcopy: string(body.get("subcopy"), 50, false),
+      description: string(body.get("description"), mode === "shop" ? shopDescriptionMaxLength : 40, mode !== "image"), subcopy: string(body.get("subcopy"), 50, false),
       offer: string(body.get("offer"), 40, false), alt: string(body.get("alt"), 100), credit: string(body.get("credit"), 100, false),
       licensed: body.get("licensed") === "on", starts_at: starts, ends_at: ends, link_url: url,
       color: /^#[a-f\d]{6}$/i.test(String(body.get("color"))) ? String(body.get("color")) : "#fff0f5",

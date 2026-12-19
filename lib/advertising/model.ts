@@ -25,6 +25,7 @@ export const planDetails = {
 } as const;
 
 export type PlanId = keyof typeof planDetails;
+export const shopDescriptionMaxLength = 27;
 export type Plan = { id: PlanId; amounts: Record<string, number>; follower_half_yen: number | null; first_web_amount: number | null };
 export type Campaign = { id: string; plan_id: "shop" | "banner"; enabled: boolean; starts_on: string; ends_on: string; discount: number; capacity: number; new_only: boolean; first_month_only: boolean; stackable: boolean };
 export type Follower = { count: number; acquired_at: string; source: "manual" | "instagram" };

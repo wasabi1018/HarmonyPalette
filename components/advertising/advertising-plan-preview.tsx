@@ -23,14 +23,14 @@ const formatsByPlan = {
 
 const cafe = {
   id: "sample-shop", mode: "shop", name: "ひなたの森カフェ", category: "カフェ・飲食店",
-  description: "お出かけの途中に。家族で楽しめるランチと季節のおやつ。", subcopy: "",
+  description: "家族で楽しめるランチとおやつ。", subcopy: "",
   alt: "カフェのフレンチトーストのイメージ", offer: "サンプル特典付き", credit: "", color: "#fff0f5", href: "",
   image: "/advertising/sample-cafe.webp",
 } satisfies Creative;
 const inn = {
   ...cafe, id: "sample-inn", name: "月灯りの宿", category: "ホテル・旅館",
   alt: "緑を望む和室のイメージ", image: "/advertising/sample-inn.webp",
-  description: "旅の夜は畳の客室で。ご家族でゆったり過ごせます。", offer: "",
+  description: "和室で家族とゆったり過ごせる宿。", offer: "",
 } satisfies Creative;
 const cafeBanner: Creative = {
   ...cafe, id: "sample-banner", mode: "template", description: "旅の途中に、ほっとひと息", subcopy: "季節のランチとおやつ",
@@ -41,10 +41,10 @@ const innBanner: Creative = {
 const shopSamples: Creative[] = [
   cafe,
   inn,
-  { ...cafe, id: "sample-kitchen", name: "こもれびキッチン", description: "季節の食材を使ったお料理が楽しめるお店。", image: "/advertising/sample-kitchen.webp", alt: "和食ランチのイメージ", offer: "" },
-  { ...inn, id: "sample-cottage", name: "森の休日コテージ", category: "貸別荘・民泊", description: "ご家族でのんびり過ごせる貸切のお宿。", image: "/advertising/sample-cottage.webp", alt: "緑に囲まれた貸別荘のイメージ" },
-  { ...cafe, id: "sample-sweets", name: "おやつ時間", description: "散策の合間に楽しむ、季節のスイーツ。", image: "/advertising/sample-sweets.webp", alt: "いちごのショートケーキのイメージ", offer: "" },
-  { ...inn, id: "sample-ryokan", name: "やすらぎ旅館", description: "旅行の疲れを癒やす、落ち着いた和の空間。", image: "/advertising/sample-ryokan.webp", alt: "露天風呂のイメージ" },
+  { ...cafe, id: "sample-kitchen", name: "こもれびキッチン", description: "季節の食材を使った和食ランチ。", image: "/advertising/sample-kitchen.webp", alt: "和食ランチのイメージ", offer: "" },
+  { ...inn, id: "sample-cottage", name: "森の休日コテージ", category: "貸別荘・民泊", description: "家族でのんびり過ごす貸切のお宿。", image: "/advertising/sample-cottage.webp", alt: "緑に囲まれた貸別荘のイメージ" },
+  { ...cafe, id: "sample-sweets", name: "おやつ時間", description: "散策の合間に季節のスイーツを。", image: "/advertising/sample-sweets.webp", alt: "いちごのショートケーキのイメージ", offer: "" },
+  { ...inn, id: "sample-ryokan", name: "やすらぎ旅館", description: "旅の疲れを癒やす和の空間。", image: "/advertising/sample-ryokan.webp", alt: "露天風呂のイメージ" },
 ];
 const bannerSamples = [cafeBanner, innBanner];
 
@@ -103,11 +103,11 @@ function SponsorSample({ format }: { format: "shop" | "banner" }) {
         ? "ページを開くたびに店舗カードの表示順を抽選します。スマートフォンでは2列で、最大6店舗をまとめて掲載します。"
         : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に自動で切り替わります。"}
     </p>
-    <div className="mx-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="mx-3 mt-2 flex flex-col items-start gap-1">
       <button type="button" onClick={() => setReversed((current) => !current)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-pink/30 px-2.5 text-xs font-bold text-[#923550] hover:bg-[#fff2f7]">
         <Shuffle size={14} aria-hidden="true" />別の表示順を試す
       </button>
-      <p className="text-xs text-ink/75" aria-live="polite">先頭の例　{ads[0].name}</p>
+      <p className="min-h-10 text-xs leading-5 text-ink/75" aria-live="polite">先頭の例　{ads[0].name}</p>
     </div>
     <SponsorSlot placement={shop ? "home-schedule" : "home-latest"} ads={ads} preview playablePreview={!shop} />
     {!shop && <p className="mx-3 pb-3 text-xs leading-5 text-ink/75">掲載イメージは約5秒ごとに切り替わります。矢印・スワイプでの切り替えや一時停止もできます。</p>}
