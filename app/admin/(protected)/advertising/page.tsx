@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminAdForm, CreativeUpload } from "@/components/advertising/admin-form";
+import { AdminOperationsGuide } from "@/components/advertising/admin-operations-guide";
 import { Flag, LargeField, Panel, SelectField, TextField } from "@/components/advertising/admin-fields";
 import { SponsorSlot } from "@/components/advertising/sponsor-slots";
 import { settingsFlags, settingsNumbers } from "@/lib/advertising/admin";
@@ -10,7 +11,7 @@ import { adDb, checked, readAvailability, readPricing } from "@/lib/advertising/
 
 export const metadata: Metadata = { title: "広告事業" };
 const grid = "sm:grid-cols-2";
-const tabs = [["dashboard", "売上・空き枠"], ["inquiries", "問い合わせ・広告主"], ["contracts", "契約・入金・素材"], ["projects", "Instagram PR"], ["documents", "書類"], ["media", "媒体実績"], ["mail", "メール・エラー"], ["settings", "設定"]] as const;
+const tabs = [["dashboard", "売上・空き枠"], ["guide", "運用ガイド"], ["inquiries", "問い合わせ・広告主"], ["contracts", "契約・入金・素材"], ["projects", "Instagram PR"], ["documents", "書類"], ["media", "媒体実績"], ["mail", "メール・エラー"], ["settings", "設定"]] as const;
 const states: Record<string, string> = { draft: "見積もり中", held: "仮押さえ", agreed: "合意済み", approved: "承認済み", cancelled: "キャンセル" };
 const formats = [["story", "ストーリーズ"], ["feed", "フィード"], ["reel", "リール"]] as const;
 const plans = (Object.entries(planDetails) as [PlanId, typeof planDetails[PlanId]][]).map(([key, detail]) => [key, detail[0]] as const);
@@ -393,7 +394,7 @@ async function Settings() {
 export default async function AdvertisingAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   const display = tabs.find(([key]) => key === tab)?.[0] || "dashboard";
-  const panes = { dashboard: Dashboard, inquiries: Inquiries, contracts: Contracts, projects: Projects, documents: Documents, media: Media, mail: Mail, settings: Settings };
+  const panes = { dashboard: Dashboard, guide: AdminOperationsGuide, inquiries: Inquiries, contracts: Contracts, projects: Projects, documents: Documents, media: Media, mail: Mail, settings: Settings };
   let content;
   try { content = await panes[display](); }
   catch { content = <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">広告データを読み込めませんでした。マイグレーションとサーバーの接続設定を確認してください。</p>; }
