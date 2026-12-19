@@ -146,7 +146,7 @@ function OrderedSlot({ ads, current, placement, intervalMs = 5000, preview, play
 
 function Banner({ ads, intervalMs, tracking, preview, playablePreview }: { ads: Creative[]; intervalMs: number; tracking?: Tracking; preview?: boolean; playablePreview?: boolean }) {
   const [index, setIndex] = useState(1);
-  const [paused, setPaused] = useState(Boolean(preview));
+  const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
   const [focused, setFocused] = useState(false);
   const [touching, setTouching] = useState(false);

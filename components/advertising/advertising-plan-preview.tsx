@@ -95,7 +95,7 @@ function SponsorSample({ format }: { format: "shop" | "banner" }) {
     <p className="mx-3 mt-2 text-xs leading-5 text-ink/80">
       {shop
         ? "ページを開くたびに店舗カードの表示順を抽選します。カードは横にスクロールできます。"
-        : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に切り替わります。"}
+        : "ページを開くたびに最初のバナーと表示順を抽選します。複数のバナーは順番に自動で切り替わります。"}
     </p>
     <div className="mx-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
       <button type="button" onClick={() => setReversed((current) => !current)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-pink/30 px-2.5 text-xs font-bold text-[#923550] hover:bg-[#fff2f7]">
@@ -104,7 +104,7 @@ function SponsorSample({ format }: { format: "shop" | "banner" }) {
       <p className="text-xs text-ink/75" aria-live="polite">先頭の例　{ads[0].name}</p>
     </div>
     <SponsorSlot placement={shop ? "home-schedule" : "home-latest"} ads={ads} preview playablePreview={!shop} />
-    {!shop && <p className="mx-3 pb-3 text-xs leading-5 text-ink/75">矢印・スワイプで切り替え。再生ボタンを押すと、自動で切り替わります。</p>}
+    {!shop && <p className="mx-3 pb-3 text-xs leading-5 text-ink/75">掲載イメージは約5秒ごとに切り替わります。矢印・スワイプでの切り替えや一時停止もできます。</p>}
   </figure>;
 }
 
