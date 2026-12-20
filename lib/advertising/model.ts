@@ -25,6 +25,27 @@ export const planDetails = {
 } as const;
 
 export type PlanId = keyof typeof planDetails;
+export const inquiryPlanIds = (Object.keys(planDetails) as PlanId[]).filter((id) => planDetails[id][1] !== "set");
+export type InquirySelection = { plan: PlanId; months: number; start_month: string | null };
+export type InquiryEstimateItem = InquirySelection & { total: number | null; follower: number | null; discount?: number };
+
+export function inquiryEstimate(plans: Plan[], selections: InquirySelection[], follower: Follower | null) {
+  const items: InquiryEstimateItem[] = selections.map((selection) => {
+    const price = quotePrice(plans, selection.plan, selection.months, follower);
+    return { ...price, ...selection, total: price?.total ?? null, follower: price?.follower ?? (selection.plan.startsWith("ig-") ? follower?.count ?? null : null), discount: price?.discount ?? 0 };
+  });
+  const subtotal = items.reduce((sum, item) => sum + (item.total ?? 0), 0);
+  return { items, subtotal, total: items.some((item) => item.total === null) ? null : subtotal, follower: items.find((item) => item.follower !== null)?.follower ?? null };
+}
+
+export function inquiryItemLabel(item: InquiryEstimateItem) {
+  return planDetails[item.plan][0] + (item.start_month ? `（${item.start_month.slice(0, 7)}から${item.months}か月）` : "（日程個別調整）");
+}
+
+export function inquiryTotalLabel(estimate: { total?: number | null; subtotal?: number }) {
+  if (estimate.total != null) return yen(estimate.total);
+  return estimate.subtotal ? yen(estimate.subtotal) + " ＋ 個別見積もり分" : "個別見積もり";
+}
 export const shopDescriptionMaxLength = 27;
 export type Plan = { id: PlanId; amounts: Record<string, number>; follower_half_yen: number | null; first_web_amount: number | null };
 export type Campaign = { id: string; plan_id: "shop" | "banner"; enabled: boolean; starts_on: string; ends_on: string; discount: number; capacity: number; new_only: boolean; first_month_only: boolean; stackable: boolean };

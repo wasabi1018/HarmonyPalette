@@ -3,7 +3,7 @@ import { ArrowDown, ArrowRight, CalendarDays, CheckCircle2, FileText, Image, Mai
 
 const steps = [
   { title: "問い合わせを受け付ける", text: "Gmailで内容を確認し、メールで返信。問い合わせを新しい広告主に登録するか、既存広告主に紐付けます。", tab: "inquiries", link: "問い合わせ・広告主", icon: Mail },
-  { title: "見積もり・契約を登録", text: "空き枠を確認し、プラン・開始月・期間を選んで契約を登録。必要なら期限付きで仮押さえします。", tab: "contracts", link: "契約・入金・素材", icon: CalendarDays },
+  { title: "見積もり・契約を登録", text: "空き枠を確認し、問い合わせの希望プランごとに開始月・期間を選んで契約を登録。必要なら期限付きで仮押さえします。", tab: "contracts", link: "契約・入金・素材", icon: CalendarDays },
   { title: "見積書を発行して送付", text: "書類の種別・宛先・金額を確認し正式発行。PDFを確認してから送付キューを登録します。", tab: "documents", link: "書類", icon: FileText },
   { title: "条件合意・請求", text: "メールで掲載条件を合意したら、契約の「合意を記録」を確定。書類から請求書を発行・送付します。", tab: "contracts", link: "契約を確認", icon: CheckCircle2 },
   { title: "入金を確認", text: "銀行口座で実際の振込を確認し、「入金を記録」で日付と金額を登録。必要に応じ領収書を発行します。", tab: "contracts", link: "入金を登録", icon: Wallet },
@@ -77,7 +77,7 @@ export function AdminOperationsGuide() {
       <h2 className="flex items-center gap-2 text-lg font-black"><Instagram aria-hidden className="h-5 w-5 shrink-0 text-[#a43a63]" />Instagram PRの進め方</h2>
       <ol className="mt-4 grid gap-2 sm:grid-cols-2">
         {[
-          ["契約・入金", "最新フォロワー数で見積もり、合意・入金を確認。セット契約はWeb掲載の準備も進める。"],
+          ["契約・入金", "最新フォロワー数で見積もり、合意・入金を確認。Web広告も希望の場合は別の契約として掲載準備を進める。"],
           ["案件を登録", "Instagram PRで契約・形式・撮影予定日・投稿予定日を登録。素材と投稿内容を確認する。"],
           ["投稿・記録", "運営者がPR表記を付けて投稿し、投稿日時・URL・公式メディアIDを登録。"],
           ["実績を確認・報告", "ストーリーズは掲載終了後、フィード・リールは14日後を目安に実績を確認。取得できた指標を入力・確認し、送信用の指標を承認する。"],

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminAdForm, CreativeUpload } from "@/components/advertising/admin-form";
 import { AdminOperationsGuide } from "@/components/advertising/admin-operations-guide";
+import { inquiryItemLabel, inquiryPlanIds, inquiryTotalLabel, type InquiryEstimateItem } from "@/lib/advertising/model";
 import { Flag, LargeField, Panel, SelectField, TextField } from "@/components/advertising/admin-fields";
 import { SponsorSlot } from "@/components/advertising/sponsor-slots";
 import { settingsFlags, settingsNumbers } from "@/lib/advertising/admin";
@@ -31,7 +32,7 @@ type Tables = {
   advertisers: Advertiser;
   advertising_contracts: ContractRow;
   advertising_creatives: Asset;
-  advertising_inquiries: { id: string; advertiser_id: string | null; number: number; name: string; contact: string; email: string; phone: string | null; plan_id: PlanId; industry: string; start_month: string | null; months: number | null; estimate: { total?: number | null }; message: string; created_at: string };
+  advertising_inquiries: { id: string; advertiser_id: string | null; number: number; name: string; contact: string; email: string; phone: string | null; plan_id: PlanId; industry: string; start_month: string | null; months: number | null; estimate: { total?: number | null; subtotal?: number; items?: InquiryEstimateItem[] }; message: string; created_at: string };
   advertising_payments: { id: string; contract_id: string; received_on: string; amount: number; notes: string | null };
   advertising_campaigns: Campaign;
   advertising_categories: { id: string; name: string; sort_order: number; enabled: boolean };
@@ -115,9 +116,9 @@ async function Inquiries() {
   return <>
     <h2 className="text-lg font-black">問い合わせ</h2>
     {inquiries.length === 0 && <p className="text-sm">問い合わせはありません。</p>}
-    {inquiries.map((item) => <Panel key={item.id} title={"#" + item.number + " " + item.name + " ／ " + contractPlans.get(item.plan_id as PlanId)}>
+    {inquiries.map((item) => <Panel key={item.id} title={"#" + item.number + " " + item.name + " ／ " + (item.estimate?.items?.length ? item.estimate.items.length + "プラン" : contractPlans.get(item.plan_id as PlanId))}>
       <p className="break-words text-sm">{jstDay(new Date(item.created_at))} ／ {item.contact} ／ {item.email} {item.phone}</p>
-      <p className="text-sm">{item.industry} ／ {item.start_month ?? "日程個別調整"} {item.months ? item.months + "か月" : ""} ／ {item.estimate?.total != null ? yen(item.estimate.total) : "個別見積もり"}</p>
+      {item.estimate?.items?.length ? <div className="space-y-1 text-sm"><p>{item.industry}</p><ul>{item.estimate.items.map((selection) => <li key={selection.plan}>{inquiryItemLabel(selection)} ／ {selection.total === null ? "個別見積もり" : yen(selection.total)}</li>)}</ul><p className="font-bold">概算合計 {inquiryTotalLabel(item.estimate)}</p></div> : <p className="text-sm">{item.industry} ／ {item.start_month ?? "日程個別調整"} {item.months ? item.months + "か月" : ""} ／ {item.estimate?.total != null ? yen(item.estimate.total) : "個別見積もり"}</p>}
       <p className="whitespace-pre-wrap break-words text-sm">{item.message}</p>
       {item.email && <a className="text-sm font-bold underline" href={"mailto:" + encodeURIComponent(item.email)}>メールで返信</a>}
       {item.advertiser_id ? <p className="text-sm">広告主に紐付け済み</p> : item.email && <>
@@ -164,7 +165,7 @@ async function Contracts() {
     <Panel title="見積もり・契約を新規登録" open>
       <AdminAdForm action="contract-create" label="見積もり中の契約を登録" className={grid}>
         <SelectField name="advertiser" label="広告主" required empty="選択してください" options={advertisers.map((item) => [item.id, item.name])} />
-        <SelectField name="plan" label="プラン" required value="shop" options={plans} />
+        <SelectField name="plan" label="プラン" required value="shop" options={plans.filter(([key]) => inquiryPlanIds.includes(key))} />
         <TextField name="start" type="month" label="掲載・実施開始月" required value={addMonths(jstMonth(), 1).slice(0, 7)} />
         <SelectField name="months" label="契約期間" value={1} options={[[1,"1か月"],[3,"3か月"],[6,"6か月"],[12,"12か月"]]} />
         <SelectField name="renewal" label="更新元契約" empty="新規" options={rows.map((item) => [item.id, contractLabel(item)])} />
@@ -357,7 +358,7 @@ async function Settings() {
         {row.id && hidden("id", row.id)}<TextField name="name" label="カテゴリ名" value={row.name} required />
         <TextField name="order" label="表示順" type="number" value={row.sort_order} required /><Flag name="enabled" label="選択肢として表示" value={row.enabled} />
       </AdminAdForm>)}</Panel>
-    <Panel title="プラン料金と単価">{pricing.plans.map((item) => <Panel key={item.id} title={contractPlans.get(item.id) || item.id}>
+    <Panel title="プラン料金と単価">{pricing.plans.filter((item) => inquiryPlanIds.includes(item.id)).map((item) => <Panel key={item.id} title={contractPlans.get(item.id) || item.id}>
       <AdminAdForm action="plan-save" className={grid}>{hidden("id", item.id)}
         {Object.keys(item.amounts).length > 0 && planMonths(item.id).map((months) => <TextField key={months} name={"p" + months} label={months + "か月・件の税込料金"} type="number" min={1} value={item.amounts[months]} required />)}
         {item.follower_half_yen !== null && <TextField name="follower_half_yen" label="1フォロワーあたりの単価（0.5円単位）" type="number" min={1} max={100} value={item.follower_half_yen} required />}

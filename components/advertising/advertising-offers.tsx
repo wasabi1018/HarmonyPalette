@@ -4,10 +4,10 @@ import Link from "next/link";
 import Script from "next/script";
 import { Instagram } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { deadline, isPlan, jstDay, planDetails, planMonths, quotePrice, webKind, yen, type Follower, type Plan, type PlanId } from "@/lib/advertising/model";
+import { deadline, inquiryEstimate, inquiryPlanIds, inquiryTotalLabel, jstDay, planDetails, planMonths, quotePrice, webKind, yen, type Follower, type InquirySelection, type Plan, type PlanId } from "@/lib/advertising/model";
 import { AdvertisingPlanPreview } from "./advertising-plan-preview";
 
-const categories = [["web", "Web広告"], ["instagram", "Instagram広告"], ["set", "Web＋Instagram"]] as const;
+const categories = [["web", "Web広告"], ["instagram", "Instagram広告"]] as const;
 const field = "min-h-11 w-full rounded-xl border border-pink/25 bg-white px-3 py-2 text-ink";
 const link = "inline-flex min-h-11 items-center rounded-full bg-[#a43a63] px-5 text-sm font-bold text-white hover:bg-[#883052]";
 const box = "rounded-2xl border border-pink/15 bg-white p-4 sm:p-5";
@@ -19,8 +19,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
   afterAvailability: ReactNode;
 }) {
   const [category, setCategory] = useState<typeof categories[number][0]>("web");
-  const [selected, setSelected] = useState<PlanId>("shop");
-  const [months, setMonths] = useState(1);
+  const [selected, setSelected] = useState<InquirySelection[]>([]);
   const [targetMonth, setTargetMonth] = useState(availability[0]?.month ?? "");
   const [receipt, setReceipt] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -33,7 +32,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
   const key = useRef<string | null>(null);
   const sending = useRef(false);
   const available = availability.find((item) => item.month === targetMonth);
-  const needsPeriod = webKind(selected);
+  const estimate = inquiryEstimate(plans, selected, follower);
   const widgetApi = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
 
   useEffect(() => {
@@ -49,12 +48,12 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
   }, [script, siteKey, receipt]);
 
   function choose(plan: PlanId, duration = 1) {
-    setSelected(plan); setMonths(duration);
+    setSelected((current) => [...current.filter((item) => item.plan !== plan), { plan, months: duration, start_month: webKind(plan) ? current.find((item) => item.plan === plan)?.start_month ?? targetMonth : null }]);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending.current || !token) return;
+    if (sending.current || !token || !selected.length) return;
     sending.current = true;
     setBusy(true); setError("");
     const fields = Object.fromEntries(new FormData(event.currentTarget));
@@ -62,7 +61,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
     try {
       const response = await fetch("/api/advertising/inquiry", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, id: key.current, plan: selected, months, start_month: targetMonth, token, consent: fields.consent === "on" }),
+        body: JSON.stringify({ ...fields, id: key.current, selections: selected, token, consent: fields.consent === "on" }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -78,7 +77,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
   return <>
     <section id="plans" className="scroll-mt-24">
       <h2 className="text-2xl font-black">広告掲載・PRプラン</h2>
-      <div role="group" aria-label="広告プランの種類" className="mt-3 grid w-full max-w-[520px] grid-cols-[minmax(0,0.76fr)_minmax(0,1.05fr)_minmax(0,1.19fr)] gap-1.5 sm:gap-2">
+      <div role="group" aria-label="広告プランの種類" className="mt-3 grid w-full max-w-[520px] grid-cols-2 gap-1.5 sm:gap-2">
         {categories.map(([key, label]) => <button key={key} type="button" aria-pressed={key === category} onClick={() => setCategory(key)}
           className={"min-h-11 rounded-full border px-1 py-1.5 text-xs font-bold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a43a63] focus-visible:ring-offset-2 sm:px-3 sm:text-sm " + (key === category ? "border-[#a43a63] bg-[#a43a63] text-white" : "border-pink/20 bg-white text-ink hover:bg-[#fff2f7]")}>{label}</button>)}
       </div>
@@ -87,19 +86,19 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
         {" "}すべて税込。現地訪問・撮影・交通費・体験費等は個別にお見積もりします。
       </p>}
       <p className="mt-3 text-sm text-ink/75">掲載イメージは、架空の店舗を例にしています。</p>
+      <p className="mt-2 text-sm font-bold text-[#a43a63]">Web広告とInstagram広告を自由に組み合わせてご相談いただけます。</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {(Object.keys(planDetails) as PlanId[]).filter((id) => planDetails[id][1] === category).map((id) => {
+        {inquiryPlanIds.filter((id) => planDetails[id][1] === category).map((id) => {
           const [name, , content, place, metrics] = planDetails[id];
           const durations = planMonths(id);
           const base = quotePrice(plans, id, 1, follower);
           const rate = plans.find((row) => row.id === id)?.follower_half_yen;
-          const isSet = id.startsWith("set-");
           const isSponsor = id === "shop" || id === "banner";
           const annual = isSponsor ? quotePrice(plans, id, 12, follower) : null;
           const monthsLabel = webKind(id) ? (durations.length > 1 ? durations.join("・") + "か月" : "1か月") : id === "ig-story" ? "24時間" : id.startsWith("ig-") && id !== "ig-visit" ? "フィード・リールは原則6か月以上、ストーリーズは24時間" : "個別にご相談";
           return <article key={id} className={box + " min-w-0"}>
             <h3 className="text-lg font-black">{name}</h3>
-            <p className="mt-1 text-xl font-black text-[#a43a63]">{base ? (webKind(id) && !isSet ? "月額" : "") + yen(base.total) + (id.startsWith("article-") ? "〜" : "") + "（税込）" : "お見積もり"}</p>
+            <p className="mt-1 text-xl font-black text-[#a43a63]">{base ? (webKind(id) ? "月額" : "") + yen(base.total) + (id.startsWith("article-") ? "〜" : "") + "（税込）" : "お見積もり"}</p>
             {rate != null && <p className="text-xs">Instagram分の基本料金はフォロワー数 × {rate / 2}円です。</p>}
             <p className="mt-2 text-sm leading-6">{content}</p>
             <dl className="my-3 grid grid-cols-[4rem_1fr] gap-1.5 text-sm"><dt className="font-bold">掲載場所</dt><dd>{place}</dd><dt className="font-bold">掲載期間</dt><dd>{monthsLabel}</dd><dt className="font-bold">効果測定</dt><dd>{metrics}</dd></dl>
@@ -129,13 +128,11 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
               </div>
             </div>}
             <AdvertisingPlanPreview plan={id} />
-            {isSet && id !== "set-experience" && <p className="mb-2 text-sm">セット割引は初月に適用します。期間終了後はWeb広告だけの継続も可能です。</p>}
             {(!isSponsor || !base) && <div className="flex flex-wrap gap-x-3 gap-y-1">
               {durations.map((duration) => {
                 const price = quotePrice(plans, id, duration, follower);
                 return <a key={duration} href="#inquiry" onClick={() => choose(id, duration)} className="inline-flex min-h-11 flex-col justify-center text-sm font-bold text-[#a43a63] underline underline-offset-4">
                   {durations.length > 1 ? duration + "か月で相談" + (price ? " " + yen(price.total) : "") : "このプランについて相談する"}
-                  {price && isSet && <span className="text-xs font-normal text-ink">単体合計 {yen(price.standalone)} ／ {yen(price.discount)}割引</span>}
                 </a>;
               })}
             </div>}
@@ -169,17 +166,27 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
           {([["name", "会社名・店舗名", "text", 100, true, "organization"], ["contact", "担当者名", "text", 80, true, "name"], ["email", "メールアドレス", "email", 254, true, "email"], ["phone", "電話番号（任意）", "tel", 35, false, "tel"], ["website", "WebサイトURL（任意）", "url", 1000, false, "url"], ["instagram", "Instagram URL（任意）", "url", 1000, false, "off"]] as const).map(([name, label, type, max, required, auto]) =>
             <label key={name} className="text-sm font-bold">{label}<input name={name} type={type} maxLength={max} required={required} autoComplete={auto} className={field + " mt-1"} /></label>)}
           <label className="text-sm font-bold">業種<select name="industry" required defaultValue="" className={field + " mt-1"}><option value="" disabled>選択してください</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}</select></label>
-          <label className="text-sm font-bold">希望広告プラン<select name="plan" value={selected} onChange={(event) => { if (isPlan(event.target.value)) choose(event.target.value); }} className={field + " mt-1"}>{(Object.keys(planDetails) as PlanId[]).map((id) => <option key={id} value={id}>{planDetails[id][0]}</option>)}</select></label>
-          {needsPeriod && <>
-            <label className="text-sm font-bold">希望掲載開始月<select value={targetMonth} onChange={(event) => setTargetMonth(event.target.value)} className={field + " mt-1"}>{availability.map(({ month }) => <option key={month} value={month}>{month.slice(0, 7)}</option>)}</select></label>
-            <label className="text-sm font-bold">希望契約期間<select value={months} onChange={(event) => setMonths(Number(event.target.value))} className={field + " mt-1"}>{planMonths(selected).map((duration) => <option key={duration} value={duration}>{duration}か月</option>)}</select></label>
-          </>}
+          <fieldset className="min-w-0 space-y-3 sm:col-span-2"><legend className="text-sm font-bold">希望広告プラン（複数選択可）</legend>
+            {categories.map(([group, label]) => <div key={group} className="rounded-xl border border-pink/20 bg-white p-3"><h3 className="font-bold">{label}</h3>
+              {inquiryPlanIds.filter((id) => planDetails[id][1] === group).map((id) => {
+                const item = selected.find((entry) => entry.plan === id);
+                return <div key={id} className="mt-2 border-t border-pink/10 pt-2">
+                  <label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={Boolean(item)} onChange={(event) => event.target.checked ? choose(id) : setSelected((current) => current.filter((entry) => entry.plan !== id))} />{planDetails[id][0]}</label>
+                  {item && webKind(id) && <div className="grid gap-2 pb-2 sm:grid-cols-2">
+                    <label className="text-sm">希望掲載開始月<select required value={item.start_month ?? ""} onChange={(event) => setSelected((current) => current.map((entry) => entry.plan === id ? { ...entry, start_month: event.target.value } : entry))} className={field + " mt-1"}>{availability.map(({ month }) => <option key={month} value={month}>{month.slice(0, 7)}</option>)}</select></label>
+                    <label className="text-sm">希望契約期間<select value={item.months} onChange={(event) => setSelected((current) => current.map((entry) => entry.plan === id ? { ...entry, months: Number(event.target.value) } : entry))} className={field + " mt-1"}>{planMonths(id).map((duration) => <option key={duration} value={duration}>{duration}か月</option>)}</select></label>
+                  </div>}
+                </div>;
+              })}
+            </div>)}
+          </fieldset>
+          {!!selected.length && <div aria-live="polite" className="rounded-xl border border-pink/25 bg-white p-4 sm:col-span-2"><h3 className="font-black">選択内容と概算料金（税込）</h3><ul className="mt-2 space-y-2 text-sm">{estimate.items.map((item) => <li key={item.plan} className="flex flex-wrap justify-between gap-x-3"><span>{planDetails[item.plan][0]}{item.start_month && `（${item.start_month.slice(0, 7)}から${item.months}か月）`}</span><strong>{item.total === null ? "個別見積もり" : yen(item.total) + (item.plan.startsWith("article-") ? "〜" : "")}</strong></li>)}</ul><p className="mt-3 border-t border-pink/20 pt-3 font-black text-[#a43a63]">概算合計 {inquiryTotalLabel(estimate)}</p><p className="mt-1 text-xs">正式な料金・制作内容・複数プランの割引は個別にご相談ください。</p></div>}
           <label hidden>ウェブサイト確認<input name="website_check" autoComplete="off" tabIndex={-1} /></label>
           <label className="text-sm font-bold sm:col-span-2">お問い合わせ内容<textarea name="message" required maxLength={2500} rows={5} className={field + " mt-1"} /></label>
           <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="consent" type="checkbox" required className="mt-1" /><span><Link href="/privacy" className="font-bold underline">プライバシーポリシー</Link>に同意する</span></label>
           <div ref={widget} className="max-w-[320px] sm:col-span-2" />
           {error && <p role="alert" className="text-sm text-red-800 sm:col-span-2">{error}</p>}
-          <div><button disabled={!token || busy} type="submit" className={link + " disabled:cursor-not-allowed disabled:opacity-50"}>{busy ? "送信中…" : "問い合わせを送信する"}</button></div>
+          <div><button disabled={!token || busy || !selected.length} type="submit" className={link + " disabled:cursor-not-allowed disabled:opacity-50"}>{busy ? "送信中…" : "問い合わせを送信する"}</button></div>
         </form>}
     </section>
   </>;

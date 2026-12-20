@@ -34,7 +34,7 @@ mock.module("server-only", { defaultExport: {} });
 mock.module("next/server", { namedExports: { after: (func: () => Promise<void>) => afterCallbacks.push(func) } });
 mock.module(mockFile("repository.ts"), { namedExports: {
   adDb: () => client, checked: (result: { data: unknown }) => result.data,
-  readPricing: async () => ({ plans: [{ id: "shop", amounts: { 1: 3300 }, follower_half_yen: null, first_web_amount: null }], follower: null }),
+  readPricing: async () => ({ plans: [{ id: "shop", amounts: { 1: 3300, 6: 17800 }, follower_half_yen: null, first_web_amount: null }, { id: "banner", amounts: { 1: 5500, 3: 15700 }, follower_half_yen: null, first_web_amount: null }, { id: "ig-feed", amounts: {}, follower_half_yen: 6, first_web_amount: null }], follower: { count: 1000, acquired_at: "2026-12-20T00:00:00Z", source: "manual" } }),
   requestFingerprint: () => "address-hash", emailFingerprint: () => "email-hash",
 } });
 let route: typeof import("../../app/api/advertising/inquiry/route");
@@ -101,5 +101,30 @@ test("rejects cross-origin, honeypot, malformed addresses, blocked rate and fail
   assert.equal((await route.POST(request())).status, 400);
   networkFail = true;
   assert.equal((await route.POST(request())).status, 503);
+  assert.equal(saved, undefined);
+});
+
+test("accepts multiple selected plans with independent periods and recalculates the total", async (context) => {
+  mockFetch(context);
+  const start = addMonths(jstMonth(), 1);
+  const selections = [{ plan: "shop", months: 6, start_month: start }, { plan: "banner", months: 3, start_month: addMonths(start, 1) }, { plan: "ig-feed", months: 1 }];
+  assert.equal((await route.POST(request({ selections, estimate: 1 }))).status, 201);
+  const estimate = saved?.inquiry.estimate as { total: number; items: { plan: string; total: number; months: number }[] };
+  assert.equal(estimate.total, 36500);
+  assert.deepEqual(estimate.items.map(({ plan, total, months }) => [plan, total, months]), [["shop", 17800, 6], ["banner", 15700, 3], ["ig-feed", 3000, 1]]);
+  for (const job of saved?.emails ?? []) {
+    assert.match(job.html, /店舗紹介スポンサー/);
+    assert.match(job.html, /バナースポンサー/);
+    assert.match(job.html, /フィードPR/);
+    assert.match(job.html, /36,500円/);
+  }
+});
+
+test("rejects duplicate, retired, empty and invalid multi-plan selections", async (context) => {
+  mockFetch(context);
+  const shop = { plan: "shop", months: 6, start_month: addMonths(jstMonth(), 1) };
+  for (const selections of [[], [shop, shop], [{ plan: "set-light", months: 1 }], [{ ...shop, months: 2 }]]) {
+    assert.equal((await route.POST(request({ selections }))).status, 400);
+  }
   assert.equal(saved, undefined);
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { AdvertisingInputError, date, email, externalUrl, id, input, instant, month, number, string, type Input } from "./input";
-import { addDays, deadline, isPlan, jstDay, jstMonth, metricLabels, planMonths, quotePrice, spreadAmount, webKind, type Campaign } from "./model";
+import { addDays, deadline, inquiryPlanIds, isPlan, jstDay, jstMonth, metricLabels, planMonths, quotePrice, spreadAmount, webKind, type Campaign } from "./model";
 import { adDb, advertisingCacheTag, checked, readPricing } from "./repository";
 import { issueDocument, parseIssuer, queueDocument } from "./documents";
 import { collectMedia, collectProject } from "./media";
@@ -22,7 +22,7 @@ const checkedWrite = (result: { error: { message: string } | null }) => { if (re
 async function createContract(data: Input) {
   const db = adDb();
   const plan = string(data.plan, 40);
-  if (!isPlan(plan)) throw new AdvertisingInputError("広告プランを選択してください。");
+  if (!isPlan(plan) || !inquiryPlanIds.includes(plan)) throw new AdvertisingInputError("広告プランを選択してください。");
   const advertiser = id(data.advertiser);
   const start = month(data.start);
   const months = number(data.months, 1, 12);
