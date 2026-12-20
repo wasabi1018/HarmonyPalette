@@ -103,18 +103,18 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
             {rate != null && <p className="text-xs">Instagram分の基本料金はフォロワー数 × {rate / 2}円です。</p>}
             <p className="mt-2 text-sm leading-6">{content}</p>
             <dl className="my-3 grid grid-cols-[4rem_1fr] gap-1.5 text-sm"><dt className="font-bold">掲載場所</dt><dd>{place}</dd><dt className="font-bold">掲載期間</dt><dd>{monthsLabel}</dd><dt className="font-bold">効果測定</dt><dd>{metrics}</dd></dl>
-            {isSponsor && <div className="mb-4 flex items-start gap-3 rounded-xl border border-pink/25 bg-[#fff0f5] p-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#a43a63]"><Instagram className="h-5 w-5" aria-hidden /></span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#a43a63]">スポンサー限定特典・追加料金なし</p>
-                <h4 className="mt-1 font-black">Instagramストーリーズで月1回ご紹介</h4>
-                <p className="mt-1 text-sm leading-relaxed">掲載期間中、毎月1回、提供いただいた写真や広告素材を使用して1枚程度の店舗・サービス紹介を投稿します。リンクやメンションを掲載し、投稿日は運営者が調整します。</p>
+            {isSponsor && <div className="mb-4 rounded-xl border border-pink/25 bg-[#fff0f5] p-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#a43a63]"><Instagram className="h-5 w-5" aria-hidden /></span>
+                <p className="flex flex-wrap gap-x-1 text-xs font-bold text-[#a43a63]"><span className="whitespace-nowrap">スポンサー限定特典</span><span className="whitespace-nowrap">追加料金なし</span></p>
               </div>
+              <h4 className="mt-2 flex flex-wrap gap-x-1 font-black leading-relaxed"><span className="whitespace-nowrap">Instagramストーリーズで</span><span className="whitespace-nowrap">月1回ご紹介</span></h4>
+              <p className="mt-2 text-sm leading-relaxed">掲載期間中、毎月1回、提供いただいた写真や広告素材を使用して1枚程度の店舗・サービス紹介を投稿します。リンクやメンションを掲載し、投稿日は運営者が調整します。</p>
             </div>}
             {isSponsor && base && <div className="mb-4 rounded-xl border border-pink/20 bg-[#fff8fa] p-3">
               <h4 className="font-black text-[#a43a63]">長期契約でお得に掲載</h4>
-              {annual && annual.discount > 0 && <p className="mt-1 text-sm font-bold">12か月契約なら年間 {yen(annual.discount)} お得！{annual.discount === base.total * 2 && "（2か月分無料相当）"}</p>}
-              <p className="mt-1 text-xs leading-relaxed">税込・契約期間分を一括前払い。月額換算は1円単位で四捨五入しています。</p>
+              {annual && annual.discount > 0 && <div className="mt-1 text-sm font-bold"><p className="flex flex-wrap gap-x-1"><span className="whitespace-nowrap">12か月契約なら</span><span className="whitespace-nowrap">年間{yen(annual.discount)}お得！</span></p>{annual.discount === base.total * 2 && <p className="mt-0.5">（2か月分無料相当）</p>}</div>}
+              <p className="mt-1 text-xs leading-relaxed"><span className="inline-block whitespace-nowrap">税込・契約期間分を一括前払い。</span><span className="inline-block whitespace-nowrap">月額換算は1円単位</span><span className="inline-block whitespace-nowrap">（四捨五入）です。</span></p>
               <div className="mt-3 space-y-2">
                 {durations.map((duration) => {
                   const price = quotePrice(plans, id, duration, follower);
