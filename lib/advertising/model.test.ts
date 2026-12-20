@@ -5,8 +5,8 @@ import { reportDates, summarize } from "./schedule";
 import { email, externalUrl, month, sameOrigin } from "./input";
 
 const plans: Plan[] = [
-  { id: "shop", amounts: { 1: 3300, 3: 9900, 6: 18700, 12: 33000 }, follower_half_yen: null, first_web_amount: null },
-  { id: "banner", amounts: { 1: 5500, 3: 16500, 6: 31900, 12: 55000 }, follower_half_yen: null, first_web_amount: null },
+  { id: "shop", amounts: { 1: 3300, 3: 9400, 6: 17800, 12: 33000 }, follower_half_yen: null, first_web_amount: null },
+  { id: "banner", amounts: { 1: 5500, 3: 15700, 6: 29700, 12: 55000 }, follower_half_yen: null, first_web_amount: null },
   { id: "ig-story", amounts: {}, follower_half_yen: 2, first_web_amount: null },
   { id: "ig-feed", amounts: {}, follower_half_yen: 6, first_web_amount: null },
   { id: "ig-reel", amounts: {}, follower_half_yen: 6, first_web_amount: null },
@@ -26,8 +26,12 @@ test("rounds Instagram prices once in yen and represents unavailable metrics", (
   assert.equal(quotePrice(plans, "ig-story", 1, { ...follower, count: 0 })?.total, 0);
 });
 test("prices Web periods, combined three-month offers and campaign exclusions", () => {
-  assert.equal(quotePrice(plans, "shop", 12, follower)?.total, 33000);
-  assert.equal(quotePrice(plans, "banner", 6, follower)?.total, 31900);
+  for (const [id, months, total, discount] of [["shop", 3, 9400, 500], ["shop", 6, 17800, 2000], ["shop", 12, 33000, 6600], ["banner", 3, 15700, 800], ["banner", 6, 29700, 3300], ["banner", 12, 55000, 11000]] as const) {
+    const price = quotePrice(plans, id, months, follower)!;
+    assert.equal(price.total, total);
+    assert.equal(price.discount, discount);
+    assert.equal(price.monthlyWeb.reduce((sum, amount) => sum + amount, 0), total);
+  }
   for (const [id, month, three, discount] of [["set-light", 3201, 9801, 1100], ["set-standard", 6303, 17303, 2200], ["set-reel", 6303, 17303, 2200]] as const) {
     assert.equal(quotePrice(plans, id, 1, follower)?.total, month);
     const price = quotePrice(plans, id, 3, follower, campaign)!;
@@ -37,8 +41,8 @@ test("prices Web periods, combined three-month offers and campaign exclusions", 
     assert.equal(price.total, price.instagram + price.web);
   }
   assert.equal(quotePrice(plans, "shop", 1, follower, campaign)?.total, 2200);
-  assert.equal(quotePrice(plans, "shop", 6, follower, campaign)?.total, 18700);
-  assert.equal(quotePrice(plans, "shop", 6, follower, { ...campaign, stackable: true })?.total, 17600);
+  assert.equal(quotePrice(plans, "shop", 6, follower, campaign)?.total, 17800);
+  assert.equal(quotePrice(plans, "shop", 6, follower, { ...campaign, stackable: true })?.total, 16700);
   assert.equal(quotePrice(plans, "set-standard", 6, follower), null);
 });
 test("handles Japan boundaries, leap month and report dates", () => {

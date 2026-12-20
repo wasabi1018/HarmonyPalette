@@ -37,6 +37,12 @@ test("advertising schema enforces capacity, approval, retention and idempotency"
     await query("update advertising_contracts set state='approved',reviewed_at=now() where id=$1", [active]);
     assert.equal((await query("select count(*)::int n from advertising_live(array['home-schedule']) where ad is not null")).rows[0].n, 1);
     assert.equal((await query("select total from advertising_contracts where id=$1", [active])).rows[0].total, 3300);
+    await db.exec(await readFile("supabase/migrations/20261220130000_advertising_long_term_prices.sql", "utf8"));
+    assert.deepEqual((await query("select id, amounts from advertising_plans where id in ('shop','banner') order by id")).rows, [
+      { id: "banner", amounts: { 1: 5500, 3: 15700, 6: 29700, 12: 55000 } },
+      { id: "shop", amounts: { 1: 3300, 3: 9400, 6: 17800, 12: 33000 } },
+    ]);
+    assert.equal((await query("select total from advertising_contracts where id=$1", [active])).rows[0].total, 3300);
     await query("update advertising_plans set amounts='{\"1\":4400}' where id='shop'");
     await assert.rejects(query("update advertising_contracts set web_amount=4400 where id=$1", [active]), /snapshot_immutable/);
     await query("select advertising_observe_live()");

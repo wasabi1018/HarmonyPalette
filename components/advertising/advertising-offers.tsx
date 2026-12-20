@@ -93,6 +93,8 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
           const base = quotePrice(plans, id, 1, follower);
           const rate = plans.find((row) => row.id === id)?.follower_half_yen;
           const isSet = id.startsWith("set-");
+          const isSponsor = id === "shop" || id === "banner";
+          const annual = isSponsor ? quotePrice(plans, id, 12, follower) : null;
           const monthsLabel = webKind(id) ? (durations.length > 1 ? durations.join("・") + "か月" : "1か月") : id === "ig-story" ? "24時間" : id.startsWith("ig-") && id !== "ig-visit" ? "フィード・リールは原則6か月以上、ストーリーズは24時間" : "個別にご相談";
           return <article key={id} className={box + " min-w-0"}>
             <h3 className="text-lg font-black">{name}</h3>
@@ -100,9 +102,26 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
             {rate != null && <p className="text-xs">Instagram分の基本料金はフォロワー数 × {rate / 2}円です。</p>}
             <p className="mt-2 text-sm leading-6">{content}</p>
             <dl className="my-3 grid grid-cols-[4rem_1fr] gap-1.5 text-sm"><dt className="font-bold">掲載場所</dt><dd>{place}</dd><dt className="font-bold">掲載期間</dt><dd>{monthsLabel}</dd><dt className="font-bold">効果測定</dt><dd>{metrics}</dd></dl>
+            {isSponsor && base && <div className="mb-4 rounded-xl border border-pink/20 bg-[#fff8fa] p-3">
+              <h4 className="font-black text-[#a43a63]">長期契約でお得に掲載</h4>
+              {annual && annual.discount > 0 && <p className="mt-1 text-sm font-bold">12か月契約なら年間 {yen(annual.discount)} お得！{annual.discount === base.total * 2 && "（2か月分無料相当）"}</p>}
+              <p className="mt-1 text-xs leading-relaxed">税込・契約期間分を一括前払い。月額換算は1円単位で四捨五入しています。</p>
+              <div className="mt-3 space-y-2">
+                {durations.map((duration) => {
+                  const price = quotePrice(plans, id, duration, follower);
+                  if (!price) return null;
+                  const savings = price.discount > 0;
+                  return <a key={duration} href="#inquiry" onClick={() => choose(id, duration)} aria-label={`${duration}か月プラン ${yen(price.total)}で相談`} className={`block rounded-lg border p-3 focus-visible:ring-2 focus-visible:ring-[#a43a63] ${duration === 12 && savings ? "border-[#a43a63] bg-white" : "border-pink/15 bg-white"}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5"><span className="font-bold">{duration}か月</span>{savings && <span className="rounded-full bg-[#fff0f5] px-2 py-1 text-xs font-bold text-[#a43a63]">{yen(price.discount)}お得（約{Math.round(price.discount / price.standalone * 100)}%OFF）</span>}</div>
+                    <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><span className="text-sm">月額換算 <strong className="text-lg text-[#a43a63]">{price.total % duration ? "約" : ""}{yen(Math.round(price.total / duration))}</strong></span><span className="text-sm font-bold">総額 {yen(price.total)}</span></div>
+                    <span className="mt-1 block text-right text-xs font-bold text-[#a43a63] underline underline-offset-2">この期間で相談する →</span>
+                  </a>;
+                })}
+              </div>
+            </div>}
             <AdvertisingPlanPreview plan={id} />
             {isSet && id !== "set-experience" && <p className="mb-2 text-sm">セット割引は初月に適用します。期間終了後はWeb広告だけの継続も可能です。</p>}
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {(!isSponsor || !base) && <div className="flex flex-wrap gap-x-3 gap-y-1">
               {durations.map((duration) => {
                 const price = quotePrice(plans, id, duration, follower);
                 return <a key={duration} href="#inquiry" onClick={() => choose(id, duration)} className="inline-flex min-h-11 flex-col justify-center text-sm font-bold text-[#a43a63] underline underline-offset-4">
@@ -110,7 +129,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
                   {price && isSet && <span className="text-xs font-normal text-ink">単体合計 {yen(price.standalone)} ／ {yen(price.discount)}割引</span>}
                 </a>;
               })}
-            </div>
+            </div>}
           </article>;
         })}
       </div>
