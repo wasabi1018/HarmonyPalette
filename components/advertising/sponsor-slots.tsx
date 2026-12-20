@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Megaphone, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { shuffled, type Creative, type Placement } from "@/lib/advertising/model";
 import styles from "./shop-sponsor.module.css";
@@ -236,6 +236,24 @@ function Banner({ ads, intervalMs, tracking, preview, playablePreview }: { ads: 
   );
 }
 
+function RecruitmentBanner() {
+  return <section aria-label="広告掲載のご案内" className="mx-auto w-full min-w-0 max-w-[776px] px-4 py-5 sm:px-6">
+    <Link href="/advertising" className="group relative isolate flex aspect-[3/1] min-h-[108px] w-full items-center gap-3 overflow-hidden rounded-2xl border border-[#e9b3ca] bg-gradient-to-br from-[#fff8f4] via-[#fff0f5] to-[#f1e6fa] px-3 py-2.5 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a43a63] sm:gap-6 sm:px-7">
+      <div aria-hidden="true" className="relative flex aspect-square w-[22%] max-w-[116px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/80 text-[#a43a63] shadow-sm">
+        <Megaphone className="h-[58%] w-[58%] -rotate-12" strokeWidth={1.6} />
+        <span className="absolute -right-0.5 top-1.5 h-2 w-2 rounded-full bg-[#e9a63e] sm:h-3 sm:w-3" />
+        <span className="absolute bottom-1 left-1 h-2 w-2 rounded-full bg-[#ad97c7]" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-bold text-[#a43a63] sm:text-sm">Harmony Palette</p>
+        <h2 className="mt-0.5 flex flex-wrap text-[clamp(16px,4.7vw,29px)] font-black leading-tight text-[#913354]"><span className="whitespace-nowrap">広告掲載・</span><span className="whitespace-nowrap">スポンサー募集</span></h2>
+        <p className="mt-1 text-[11px] leading-snug sm:text-sm">お店やサービスを来園予定の方へ</p>
+        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#a43a63] px-2.5 py-1 text-[11px] font-bold text-white group-hover:bg-[#873252] sm:px-4 sm:text-sm">掲載プランを見る<ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
+      </div>
+    </Link>
+  </section>;
+}
+
 export function SponsorSlot({ ads, placement, intervalMs, preview, playablePreview, recruitment, fallback }: {
   ads: Creative[]; placement: Placement; intervalMs?: number; preview?: boolean; playablePreview?: boolean; recruitment?: boolean; fallback?: React.ReactNode;
 }) {
@@ -259,6 +277,6 @@ export function SponsorSlot({ ads, placement, intervalMs, preview, playablePrevi
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
   }, [ads, preview]);
   const current = !preview && clock ? ads.filter((ad) => !ad.expiresAt || Date.parse(ad.expiresAt) > clock) : ads;
-  if (!current.length) return fallback ?? (recruitment ? <p className="mx-auto max-w-[776px] px-4 py-4 text-sm"><Link href="/advertising" className="font-bold text-[#a43a63] underline">Harmony Paletteでは広告掲載を募集しています</Link></p> : null);
+  if (!current.length) return recruitment && placement !== "home-schedule" && !preview ? <RecruitmentBanner /> : fallback ?? null;
   return <OrderedSlot key={ads.map((ad) => ad.id).join(",")} ads={ads} current={current} placement={placement} intervalMs={intervalMs} preview={preview} playablePreview={playablePreview} tracking={tracking} />;
 }
