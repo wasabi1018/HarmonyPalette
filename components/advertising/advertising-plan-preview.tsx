@@ -7,14 +7,14 @@ import { SponsorSlot } from "./sponsor-slots";
 const formatsByPlan = {
   shop: ["shop"],
   banner: ["banner"],
-  "article-material": ["article-material"],
-  "article-visit": ["article-visit"],
+  "article-material": ["article-material", "story"],
+  "article-visit": ["article-visit", "story"],
   "ig-story": ["story"],
-  "ig-feed": ["feed"],
-  "ig-reel": ["reel"],
+  "ig-feed": ["feed", "story"],
+  "ig-reel": ["reel", "story"],
   "ig-feed-story": ["feed", "story"],
   "ig-reel-story": ["reel", "story"],
-  "ig-visit": ["visit"],
+  "ig-visit": ["visit", "story"],
   "set-light": ["story", "shop"],
   "set-standard": ["feed", "banner"],
   "set-reel": ["reel", "banner"],
@@ -123,7 +123,7 @@ function Sample({ format }: { format: PreviewFormat }) {
 
 export function AdvertisingPlanPreview({ plan }: { plan: PlanId }) {
   const formats = formatsByPlan[plan];
-  const instagramPair = plan === "ig-feed-story" || plan === "ig-reel-story";
+  const instagramPair = plan === "ig-feed" || plan === "ig-reel" || plan === "ig-visit" || plan === "ig-feed-story" || plan === "ig-reel-story";
   return <div className="my-4 min-w-0 rounded-xl border border-pink/15 bg-[#fff6f9] p-2.5 sm:p-3">
     <p className="mb-2 px-0.5 text-sm font-black">掲載イメージ</p>
     <div className={"grid min-w-0 gap-2 " + (instagramPair ? "sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2" : "")}>

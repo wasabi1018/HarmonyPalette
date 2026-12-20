@@ -22,7 +22,7 @@ type ContractRow = {
   id: string; number: number; advertiser_id: string; plan_id: PlanId; start_month: string; ends_at: string; months: number;
   state: string; paid: number; total: number; kind: string | null; web_amount: number; instagram_amount: number; article_amount: number;
   payment_due: string; creative_due: string; hold_until: string | null; updated_at: string; approved_at: string | null;
-  reviewed_at: string | null; stopped: boolean; update_expected: boolean; notes: string | null; terms_snapshot: { discount?: number; follower?: number | null; monthlyWeb?: number[] };
+  reviewed_at: string | null; stopped: boolean; update_expected: boolean; notes: string | null; terms_snapshot: { discount?: number; follower?: number | null; monthlyWeb?: number[]; storyPosts?: number };
 };
 type Advertiser = { id: string; name: string; contact: string; email: string; phone: string | null; website: string | null; instagram: string | null; address: string | null; industry: string | null; notes: string | null };
 type Project = { id: string; contract_id: string; format: string; assets_ready: boolean; content_approved: boolean; shoot_on: string | null; scheduled_on: string | null; posted_at: string | null; post_url: string | null; media_id: string | null; revision_count: number; report_on: string | null; insights: object; insights_confirmed: boolean };
@@ -191,6 +191,7 @@ async function Contracts() {
       return <Panel key={row.id} title={contractLabel(row) + " ／ " + (advertisers.find((person) => person.id === row.advertiser_id)?.name ?? "") + " ／ " + label}>
         <p className="break-all text-xs">ID {row.id}</p>
         <p className="text-sm">{row.start_month} 〜 {end} ／ 総額 {yen(row.total)}（Web {yen(row.web_amount)}・Instagram {yen(row.instagram_amount)}・記事 {yen(row.article_amount)}）</p>
+        {Boolean(row.terms_snapshot.storyPosts) && <p className="text-sm font-bold text-[#a43a63]">ストーリーズPR 合計{row.terms_snapshot.storyPosts}回付き</p>}
         <p className="text-sm">入金 {yen(row.paid)} ／ 期限 {row.payment_due} ／ 素材期限 {row.creative_due} ／ 審査 {row.reviewed_at ? "済" : "待ち"}{row.stopped && " ／ 停止中"}{row.hold_until && " ／ 仮押さえ期限 " + row.hold_until}</p>
         {row.terms_snapshot.follower != null && <p className="text-sm">見積もり時 {row.terms_snapshot.follower.toLocaleString("ja-JP")}人 ／ 割引 {yen(row.terms_snapshot.discount ?? 0)}</p>}
         <AdminAdForm key={row.updated_at} action="contract-edit" label="契約の操作を確定" className={grid}>

@@ -78,13 +78,13 @@ export function AdminOperationsGuide() {
       <ol className="mt-4 grid gap-2 sm:grid-cols-2">
         {[
           ["契約・入金", "最新フォロワー数で見積もり、合意・入金を確認。Web広告も希望の場合は別の契約として掲載準備を進める。"],
-          ["案件を登録", "Instagram PRで契約・形式・撮影予定日・投稿予定日を登録。素材と投稿内容を確認する。"],
+          ["案件を登録", "Instagram PRで契約・形式・撮影予定日・投稿予定日を登録。フィード・リール・体験型PRではストーリーズ分も同じ契約で登録し、素材と投稿内容を確認する。"],
           ["投稿・記録", "運営者がPR表記を付けて投稿し、投稿日時・URL・公式メディアIDを登録。"],
           ["実績を確認・報告", "ストーリーズは掲載終了後、フィード・リールは14日後を目安に実績を確認。取得できた指標を入力・確認し、送信用の指標を承認する。"],
         ].map(([title, desc], index) => <li key={title} className="rounded-xl bg-[#fff8fa] p-3"><h3 className="font-bold text-[#a43a63]">{index + 1}. {title}</h3><p className="mt-1 text-sm leading-relaxed">{desc}</p></li>)}
       </ol>
       <GuideLink tab="projects">Instagram PR案件管理</GuideLink>
-      <p className="text-sm leading-relaxed">Web PR記事は既存の記事作成機能を利用し、PR表記・広告主情報・素材の権利を確認します。</p>
+      <p className="text-sm leading-relaxed">Web PR記事は既存の記事作成機能を利用し、PR表記・広告主情報・素材の権利を確認します。記事公開に合わせてストーリーズで1回紹介します。</p>
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2">

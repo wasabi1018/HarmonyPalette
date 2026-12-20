@@ -109,9 +109,10 @@ test("accepts multiple selected plans with independent periods and recalculates 
   const start = addMonths(jstMonth(), 1);
   const selections = [{ plan: "shop", months: 6, start_month: start }, { plan: "banner", months: 3, start_month: addMonths(start, 1) }, { plan: "ig-feed", months: 1 }];
   assert.equal((await route.POST(request({ selections, estimate: 1 }))).status, 201);
-  const estimate = saved?.inquiry.estimate as { total: number; items: { plan: string; total: number; months: number }[] };
+  const estimate = saved?.inquiry.estimate as { total: number; items: { plan: string; total: number; months: number; storyPosts: number }[] };
   assert.equal(estimate.total, 36500);
   assert.deepEqual(estimate.items.map(({ plan, total, months }) => [plan, total, months]), [["shop", 17800, 6], ["banner", 15700, 3], ["ig-feed", 3000, 1]]);
+  assert.deepEqual(estimate.items.map(({ storyPosts }) => storyPosts), [6, 3, 1]);
   for (const job of saved?.emails ?? []) {
     assert.match(job.html, /店舗紹介スポンサー/);
     assert.match(job.html, /バナースポンサー/);
@@ -123,7 +124,7 @@ test("accepts multiple selected plans with independent periods and recalculates 
 test("rejects duplicate, retired, empty and invalid multi-plan selections", async (context) => {
   mockFetch(context);
   const shop = { plan: "shop", months: 6, start_month: addMonths(jstMonth(), 1) };
-  for (const selections of [[], [shop, shop], [{ plan: "set-light", months: 1 }], [{ ...shop, months: 2 }]]) {
+  for (const selections of [[], [shop, shop], ...["set-light", "ig-story", "ig-feed-story", "ig-reel-story"].map((plan) => [{ plan, months: 1 }]), [{ ...shop, months: 2 }]]) {
     assert.equal((await route.POST(request({ selections }))).status, 400);
   }
   assert.equal(saved, undefined);

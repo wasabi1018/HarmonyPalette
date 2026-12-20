@@ -2,7 +2,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { AdvertisingInputError, date, email, externalUrl, id, input, instant, month, number, string, type Input } from "./input";
-import { addDays, deadline, inquiryPlanIds, isPlan, jstDay, jstMonth, metricLabels, planMonths, quotePrice, spreadAmount, webKind, type Campaign } from "./model";
+import { addDays, deadline, includedStoryPosts, inquiryPlanIds, isPlan, jstDay, jstMonth, metricLabels, planMonths, quotePrice, spreadAmount, webKind, type Campaign } from "./model";
 import { adDb, advertisingCacheTag, checked, readPricing } from "./repository";
 import { issueDocument, parseIssuer, queueDocument } from "./documents";
 import { collectMedia, collectProject } from "./media";
@@ -70,7 +70,7 @@ async function createContract(data: Input) {
     web_amount: web, instagram_amount: instagram, article_amount: article, notes: optional(data.notes, 2000),
     terms_snapshot: { ...estimate, ...(plan.startsWith("ig-") || plan.startsWith("set-") ? { follower: estimate?.follower ?? follower?.count ?? null } : {}),
       web, instagram, article, total: web + instagram + article, monthlyWeb: override ? spreadAmount(web, months) : estimate?.monthlyWeb,
-      discount, taxRate: 10, taxIncluded: true, taxAmount: taxMode ? round((web + instagram + article) * 10 / 110) : null, campaign, override: Boolean(override), quotedOn: jstDay() },
+      discount, storyPosts: includedStoryPosts(plan, months), taxRate: 10, taxIncluded: true, taxAmount: taxMode ? round((web + instagram + article) * 10 / 110) : null, campaign, override: Boolean(override), quotedOn: jstDay() },
   }, { onConflict: "id", ignoreDuplicates: true }));
   return requestId;
 }

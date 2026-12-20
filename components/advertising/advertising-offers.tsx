@@ -86,7 +86,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
         {" "}すべて税込。現地訪問・撮影・交通費・体験費等は個別にお見積もりします。
       </p>}
       <p className="mt-3 text-sm text-ink/75">掲載イメージは、架空の店舗を例にしています。</p>
-      <p className="mt-2 text-sm font-bold text-[#a43a63]">Web広告とInstagram広告を自由に組み合わせてご相談いただけます。</p>
+      <p className="mt-2 text-sm font-bold text-[#a43a63]">全プランにInstagramストーリーズでのPRが含まれます。Web広告とInstagram広告を自由に組み合わせてご相談いただけます。</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {inquiryPlanIds.filter((id) => planDetails[id][1] === category).map((id) => {
           const [name, , content, place, metrics] = planDetails[id];
@@ -110,6 +110,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
               <h4 className="mt-2 flex flex-wrap gap-x-1 font-black leading-relaxed"><span className="whitespace-nowrap">Instagramストーリーズで</span><span className="whitespace-nowrap">月1回ご紹介</span></h4>
               <p className="mt-2 text-sm leading-relaxed">掲載期間中、毎月1回、提供いただいた写真や広告素材を使用して1枚程度の店舗・サービス紹介を投稿します。リンクやメンションを掲載し、投稿日は運営者が調整します。</p>
             </div>}
+            {!isSponsor && <div className="mb-4 rounded-xl border border-pink/25 bg-[#fff0f5] p-3"><h4 className="flex flex-wrap items-center gap-2 font-black text-[#a43a63]"><Instagram className="h-5 w-5 shrink-0" aria-hidden /><span>ストーリーズPR付き</span></h4><p className="mt-1 text-sm leading-relaxed">{id.startsWith("article-") ? "記事公開に合わせて" : "投稿に合わせて"}Instagramストーリーズでも1回ご紹介します。</p></div>}
             {isSponsor && base && <div className="mb-4 rounded-xl border border-pink/20 bg-[#fff8fa] p-3">
               <h4 className="font-black text-[#a43a63]">長期契約でお得に掲載</h4>
               {annual && annual.discount > 0 && <div className="mt-1 text-sm font-bold"><p className="flex flex-wrap gap-x-1"><span className="whitespace-nowrap">12か月契約なら</span><span className="whitespace-nowrap">年間{yen(annual.discount)}お得！</span></p>{annual.discount === base.total * 2 && <p className="mt-0.5">（2か月分無料相当）</p>}</div>}
@@ -180,7 +181,7 @@ export function AdvertisingOffers({ plans, follower, availability, industries, s
               })}
             </div>)}
           </fieldset>
-          {!!selected.length && <div aria-live="polite" className="rounded-xl border border-pink/25 bg-white p-4 sm:col-span-2"><h3 className="font-black">選択内容と概算料金（税込）</h3><ul className="mt-2 space-y-2 text-sm">{estimate.items.map((item) => <li key={item.plan} className="flex flex-wrap justify-between gap-x-3"><span>{planDetails[item.plan][0]}{item.start_month && `（${item.start_month.slice(0, 7)}から${item.months}か月）`}</span><strong>{item.total === null ? "個別見積もり" : yen(item.total) + (item.plan.startsWith("article-") ? "〜" : "")}</strong></li>)}</ul><p className="mt-3 border-t border-pink/20 pt-3 font-black text-[#a43a63]">概算合計 {inquiryTotalLabel(estimate)}</p><p className="mt-1 text-xs">正式な料金・制作内容・複数プランの割引は個別にご相談ください。</p></div>}
+          {!!selected.length && <div aria-live="polite" className="rounded-xl border border-pink/25 bg-white p-4 sm:col-span-2"><h3 className="font-black">選択内容と概算料金（税込）</h3><ul className="mt-2 space-y-2 text-sm">{estimate.items.map((item) => <li key={item.plan} className="flex flex-wrap justify-between gap-x-3"><span>{planDetails[item.plan][0]}{item.start_month && `（${item.start_month.slice(0, 7)}から${item.months}か月）`}<span className="block text-xs text-ink/75">ストーリーズ{item.storyPosts}回付き</span></span><strong>{item.total === null ? "個別見積もり" : yen(item.total) + (item.plan.startsWith("article-") ? "〜" : "")}</strong></li>)}</ul><p className="mt-3 border-t border-pink/20 pt-3 font-black text-[#a43a63]">概算合計 {inquiryTotalLabel(estimate)}</p><p className="mt-1 text-xs">正式な料金・制作内容・複数プランの割引は個別にご相談ください。</p></div>}
           <label hidden>ウェブサイト確認<input name="website_check" autoComplete="off" tabIndex={-1} /></label>
           <label className="text-sm font-bold sm:col-span-2">お問い合わせ内容<textarea name="message" required maxLength={2500} rows={5} className={field + " mt-1"} /></label>
           <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="consent" type="checkbox" required className="mt-1" /><span><Link href="/privacy" className="font-bold underline">プライバシーポリシー</Link>に同意する</span></label>

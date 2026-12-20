@@ -10,14 +10,14 @@ export const positionLabels: Record<Placement, string> = {
 export const planDetails = {
   shop: ["店舗紹介スポンサー", "web", "写真付き店舗カード", "トップの今日のスケジュール直下", "表示・クリック・CTR"],
   banner: ["バナースポンサー", "web", "完成画像または写真付きテンプレート", "トップ最新記事直下、混雑カレンダー下部、攻略記事本文末尾", "表示・クリック・CTR"],
-  "article-material": ["素材提供型PR記事", "web", "提供素材を用いた記事制作", "Web攻略・特集記事", "計測項目は個別に合意"],
-  "article-visit": ["現地取材型PR記事", "web", "現地取材・撮影、記事制作", "Web攻略・特集記事", "計測項目は個別に合意"],
+  "article-material": ["素材提供型PR記事", "web", "提供素材を用いた記事制作", "Web攻略・特集記事、Instagramストーリーズ", "計測項目は個別に合意"],
+  "article-visit": ["現地取材型PR記事", "web", "現地取材・撮影、記事制作", "Web攻略・特集記事、Instagramストーリーズ", "計測項目は個別に合意"],
   "ig-story": ["ストーリーズPR", "instagram", "画像・動画1〜3枚、リンクまたはメンション", "Instagramストーリーズ", "掲載終了後に利用可能なInsightsを報告"],
-  "ig-feed": ["フィードPR", "instagram", "カルーセル5〜10枚、画像・文面制作", "Instagramフィード", "投稿14日後に利用可能なInsightsを報告"],
-  "ig-reel": ["リールPR", "instagram", "30〜60秒の編集、テロップ・文面制作", "Instagramリール", "投稿14日後に利用可能なInsightsを報告"],
+  "ig-feed": ["フィードPR", "instagram", "カルーセル5〜10枚、画像・文面制作", "Instagramフィード・ストーリーズ", "投稿14日後に利用可能なInsightsを報告"],
+  "ig-reel": ["リールPR", "instagram", "30〜60秒の編集、テロップ・文面制作", "Instagramリール・ストーリーズ", "投稿14日後に利用可能なInsightsを報告"],
   "ig-feed-story": ["フィード＋ストーリーズ", "instagram", "フィード1投稿とストーリーズ", "Instagramフィード・ストーリーズ", "掲載形式に応じてInsightsを報告"],
   "ig-reel-story": ["リール＋ストーリーズ", "instagram", "リール1投稿とストーリーズ", "Instagramリール・ストーリーズ", "掲載形式に応じてInsightsを報告"],
-  "ig-visit": ["現地体験・取材型PR", "instagram", "現地訪問・撮影。交通費・体験費等は個別見積もり", "ご相談のうえInstagramに投稿", "合意したInsightsを報告"],
+  "ig-visit": ["現地体験・取材型PR", "instagram", "現地訪問・撮影。交通費・体験費等は個別見積もり", "Instagram投稿・ストーリーズ", "合意したInsightsを報告"],
   "set-light": ["ライトPRセット", "set", "ストーリーズ1回と店舗紹介", "Instagramストーリーズ、トップの今日のスケジュール直下", "Web集計とInstagramのInsights"],
   "set-standard": ["スタンダードPRセット", "set", "フィード1投稿とバナー", "InstagramフィードとWebのバナー掲載位置", "Web集計とInstagramのInsights"],
   "set-reel": ["リールPRセット", "set", "リール1投稿とバナー", "InstagramリールとWebのバナー掲載位置", "Web集計とInstagramのInsights"],
@@ -25,21 +25,25 @@ export const planDetails = {
 } as const;
 
 export type PlanId = keyof typeof planDetails;
-export const inquiryPlanIds = (Object.keys(planDetails) as PlanId[]).filter((id) => planDetails[id][1] !== "set");
+export const inquiryPlanIds = (Object.keys(planDetails) as PlanId[]).filter((id) => planDetails[id][1] !== "set" && !["ig-story", "ig-feed-story", "ig-reel-story"].includes(id));
 export type InquirySelection = { plan: PlanId; months: number; start_month: string | null };
-export type InquiryEstimateItem = InquirySelection & { total: number | null; follower: number | null; discount?: number };
+export type InquiryEstimateItem = InquirySelection & { total: number | null; follower: number | null; discount?: number; storyPosts?: number };
+
+export function includedStoryPosts(plan: PlanId, months: number) {
+  return inquiryPlanIds.includes(plan) ? (plan === "shop" || plan === "banner" ? months : 1) : 0;
+}
 
 export function inquiryEstimate(plans: Plan[], selections: InquirySelection[], follower: Follower | null) {
   const items: InquiryEstimateItem[] = selections.map((selection) => {
     const price = quotePrice(plans, selection.plan, selection.months, follower);
-    return { ...price, ...selection, total: price?.total ?? null, follower: price?.follower ?? (selection.plan.startsWith("ig-") ? follower?.count ?? null : null), discount: price?.discount ?? 0 };
+    return { ...price, ...selection, total: price?.total ?? null, follower: price?.follower ?? (selection.plan.startsWith("ig-") ? follower?.count ?? null : null), discount: price?.discount ?? 0, storyPosts: includedStoryPosts(selection.plan, selection.months) };
   });
   const subtotal = items.reduce((sum, item) => sum + (item.total ?? 0), 0);
   return { items, subtotal, total: items.some((item) => item.total === null) ? null : subtotal, follower: items.find((item) => item.follower !== null)?.follower ?? null };
 }
 
 export function inquiryItemLabel(item: InquiryEstimateItem) {
-  return planDetails[item.plan][0] + (item.start_month ? `（${item.start_month.slice(0, 7)}から${item.months}か月）` : "（日程個別調整）");
+  return planDetails[item.plan][0] + (item.start_month ? `（${item.start_month.slice(0, 7)}から${item.months}か月）` : "（日程個別調整）") + (item.storyPosts ? `・ストーリーズ${item.storyPosts}回付き` : "");
 }
 
 export function inquiryTotalLabel(estimate: { total?: number | null; subtotal?: number }) {
