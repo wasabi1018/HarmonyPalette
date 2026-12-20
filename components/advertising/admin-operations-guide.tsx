@@ -69,6 +69,7 @@ export function AdminOperationsGuide() {
         {schedule.map((item) => <div key={item.day} className="rounded-xl border border-pink/20 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-black text-[#a43a63]">{item.day}</span><span className={`rounded-full px-2 py-1 text-xs font-bold ${item.auto ? "bg-emerald-50 text-emerald-800" : "bg-[#fff1f5] text-[#a43a63]"}`}>{item.auto ? "自動" : "運営者"}</span></div><h3 className="mt-2 font-bold">{item.title}</h3><p className="mt-1 text-sm">{item.text}</p></div>)}
       </div>
       <p className="mt-3 text-sm leading-relaxed">入金・素材リマインドは設定した日程で未完了の案件に送信されます。更新希望の返信があれば、更新元契約を選んで新しい契約を登録します。自動更新はありません。</p>
+      <div className="mt-3 rounded-xl border border-pink/20 bg-[#fff1f5] p-3"><h3 className="flex items-center gap-2 font-bold text-[#a43a63]"><Instagram className="h-5 w-5 shrink-0" aria-hidden />毎月のスポンサー特典投稿（運営者）</h3><p className="mt-1 text-sm leading-relaxed">店舗紹介・バナースポンサーの掲載期間を確認し、契約先ごとに月1回、提供素材でストーリーズを1枚程度制作・投稿します。PR表記とリンク・メンションを確認し、投稿日を調整してください。</p></div>
       <div className="flex flex-wrap gap-x-5"><GuideLink tab="dashboard">売上・空き枠</GuideLink><GuideLink tab="contracts">契約・レポート履歴</GuideLink><GuideLink tab="mail">送信履歴</GuideLink></div>
     </section>
 
