@@ -21,6 +21,15 @@ let PageViewTracker: typeof import("./page-view-tracker").PageViewTracker;
 before(async () => { ({ PageViewTracker } = await import("./page-view-tracker")); });
 beforeEach(() => { pathname = "/"; search = ""; ref = { current: null }; events.length = 0; });
 
+test("advertising displays with query parameters use the landing page event", () => {
+  pathname = "/advertising";
+  search = "utm_source=newsletter";
+  PageViewTracker({ enabled: true });
+  pathname = "/advertising/terms";
+  PageViewTracker({ enabled: true });
+  assert.deepEqual(events, ["advertising_page_view", "page_view"]);
+});
+
 test("initial display counts once even if the effect is replayed or the page rerenders", () => {
   PageViewTracker({ enabled: true });
   PageViewTracker({ enabled: true });

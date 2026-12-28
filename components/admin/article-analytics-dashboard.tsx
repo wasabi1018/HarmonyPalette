@@ -178,6 +178,14 @@ export function ArticleAnalyticsDashboard({
 
   const summaries = [
     {
+      label: `${periodLabel}の広告掲載ページPV`,
+      value: data.advertisingPageViews || null,
+      cumulative: null,
+      detail: data.advertisingPageViews ? "/advertising の表示回数" : "/advertising の表示記録はありません",
+      icon: PanelsTopLeft,
+      tone: "text-[#8264a6] bg-[#f4effa]",
+    },
+    {
       label: data.month ? `${periodLabel}の月間PV数` : `${periodLabel}のPV数`,
       value: hasPageViews ? data.totalPageViews : null,
       cumulative: data.pageViewsStartedAt ? data.cumulative.pageViews : null,

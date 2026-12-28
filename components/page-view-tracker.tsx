@@ -13,7 +13,11 @@ export function PageViewTracker({ enabled }: { enabled: boolean }) {
     // Count initial displays and route changes, including returning to a page.
     // The ref only suppresses repeated effects for the current display.
     lastPath.current = pageKey;
-    void recordSiteAnalyticsEvent("page_view").catch(() => undefined);
+    const [pathname] = pageKey.split("?", 1);
+    const event = pathname === "/advertising" || pathname === "/advertising/"
+      ? "advertising_page_view"
+      : "page_view";
+    void recordSiteAnalyticsEvent(event).catch(() => undefined);
   }, [enabled, pageKey]);
 
   return null;

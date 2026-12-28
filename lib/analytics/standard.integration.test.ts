@@ -40,7 +40,7 @@ before(async () => {
     ('00000000-0000-4000-8000-000000000002','draft','draft',null,now()),
     ('00000000-0000-4000-8000-000000000003','future','published',null,now()+interval '1 day'),
     ('00000000-0000-4000-8000-000000000004','deleted','published',now(),now()-interval '1 day');`);
-  for (const file of ["202607280004_article_analytics.sql","202608030001_site_analytics.sql","202608030002_site_analytics_plan_exports.sql","20260929061751_daily_unique_visitors.sql","20261019005948_site_analytics_crowd_forecast.sql","20261130044219_site_page_views.sql","20261130114504_standard_site_analytics.sql"]) {
+  for (const file of ["202607280004_article_analytics.sql","202608030001_site_analytics.sql","202608030002_site_analytics_plan_exports.sql","20260929061751_daily_unique_visitors.sql","20261019005948_site_analytics_crowd_forecast.sql","20261130044219_site_page_views.sql","20261130114504_standard_site_analytics.sql","20261228120000_advertising_page_views.sql"]) {
     await db.exec(await readFile(resolve("supabase/migrations",file),"utf8"));
   }
   await db.exec("update public.site_analytics_settings set started_at='2026-10-01T00:00:00Z'");
@@ -72,6 +72,12 @@ test("new page counters count every occurrence and leave legacy data intact", as
   for (let i=0;i<3;i++) assert.equal((await articleRoute.POST(request("/api/articles/example/view?counting=2",{}),{params:Promise.resolve({slug:"example"})})).status,204);
   assert.deepEqual((await db.query("select view_count::int,page_view_count::int from article_daily_views")).rows,[{view_count:10,page_view_count:3}]);
   assert.equal((await db.query<{ count:number }>("select event_count::int as count from site_daily_events where event_name='home_view'")).rows[0].count,42);
+});
+
+test("advertising display adds one landing page PV and one site-wide PV", async () => {
+  assert.equal((await eventRoute.POST(request("/api/analytics/event", { eventName: "advertising_page_view" }))).status, 204);
+  const { rows } = await db.query("select event_name, event_count::int as count from site_daily_events where event_name in ('advertising_page_view','page_view') order by event_name");
+  assert.deepEqual(rows, [{ event_name: "advertising_page_view", count: 1 }, { event_name: "page_view", count: 1 }]);
 });
 
 test("period UU counts a returning browser once across days and keeps daily counts separate", async () => {

@@ -58,6 +58,7 @@ export type ArticleAnalyticsTotals = Omit<ArticleAnalyticsPoint, "date">;
 
 export type SiteAnalyticsEvent =
   | "page_view"
+  | "advertising_page_view"
   | "home_page_view"
   | "crowd_forecast_page_view"
   | "home_view"
@@ -87,6 +88,7 @@ export type ArticleAnalyticsData = ArticleAnalyticsPeriod & {
   todayPageViews: number;
   averagePageViews: number;
   pageViewsStartedAt: string | null;
+  advertisingPageViews: number;
   totalDailyUniqueVisitors: number;
   todayUniqueVisitors: number;
   averageDailyUniqueVisitors: number;

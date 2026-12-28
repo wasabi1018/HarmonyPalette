@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 const SITE_EVENTS = new Set<SiteAnalyticsEvent>([
   "page_view",
+  "advertising_page_view",
   "home_page_view",
   "crowd_forecast_page_view",
   "home_view",

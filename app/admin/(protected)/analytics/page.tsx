@@ -34,6 +34,7 @@ function emptyAnalytics(period: ArticleAnalyticsPeriod): ArticleAnalyticsData {
     todayPageViews: 0,
     averagePageViews: 0,
     pageViewsStartedAt: null,
+    advertisingPageViews: 0,
     totalDailyUniqueVisitors: 0,
     todayUniqueVisitors: 0,
     averageDailyUniqueVisitors: 0,

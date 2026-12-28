@@ -151,6 +151,7 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
   const pageViewTotals = new Map<string, number>();
   let pageViewsStartedAt: string | null = null;
   let totalPageViews = 0;
+  let advertisingPageViews = 0;
   const uniqueVisitorTotals = new Map<string, number>((Array.isArray(visitors.daily) ? visitors.daily : []).map((point: Row) => [asText(point.date), Number(point.count || 0)]));
   const homeVisitTotals = new Map<string, number>();
   const crowdForecastVisitTotals = new Map<string, number>();
@@ -207,6 +208,7 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
       pageViewTotals.set(date, (pageViewTotals.get(date) || 0) + count);
       totalPageViews += count;
     }
+    if (eventName === "advertising_page_view") advertisingPageViews += count;
     if (eventName === "home_page_view") {
       homeVisitTotals.set(date, (homeVisitTotals.get(date) || 0) + count);
       homeVisits += count;
@@ -270,6 +272,7 @@ export async function getArticleAnalytics(selection: number | string): Promise<A
     todayPageViews: pageViewTotals.get(today) || 0,
     averagePageViews: pageViewDays ? Math.round((totalPageViews / pageViewDays) * 10) / 10 : 0,
     pageViewsStartedAt,
+    advertisingPageViews,
     totalDailyUniqueVisitors,
     todayUniqueVisitors: uniqueVisitorTotals.get(today) || 0,
     averageDailyUniqueVisitors: standardDays ? Math.round((totalDailyUniqueVisitors / standardDays) * 10) / 10 : 0,
