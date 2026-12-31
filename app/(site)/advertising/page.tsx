@@ -51,6 +51,27 @@ export default async function AdvertisingPage() {
   const metrics = enabled ? data.metrics : [];
   const latestMonth = months.find((month) => metrics.some((metric) => metric.month === month));
   const primaryMetrics = ["ga_views", "ga_users", "ig_reach", "ig_views", "search_clicks", "search_impressions"];
+  const monthLabel = (month: string) => `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`;
+  const metricCards = metrics.flatMap((item) => {
+    if (item.month !== latestMonth || !primaryMetrics.includes(item.metric) || typeof item.value !== "number") return [];
+    return [{
+      id: item.id,
+      label: metricLabels[item.metric],
+      value: item.value,
+      unit: item.metric === "ga_views" ? "PV" : "",
+      period: monthLabel(item.month) + (item.provisional ? "・暫定" : ""),
+    }];
+  });
+  if (enabled && data.follower) {
+    const day = jstDay(new Date(data.follower.acquired_at));
+    metricCards.splice(metricCards[0]?.unit === "PV" ? 1 : 0, 0, {
+      id: "instagram-followers",
+      label: "Instagramフォロワー",
+      value: data.follower.count,
+      unit: "人",
+      period: `${monthLabel(day)}${Number(day.slice(8, 10))}日時点`,
+    });
+  }
   return <>
     <section className="border-b border-pink/10 bg-gradient-to-br from-[#fff0f5] via-[#fff8f4] to-[#f3effb]">
       <div className={shell + " py-12 sm:py-20"}>
@@ -71,18 +92,35 @@ export default async function AdvertisingPage() {
       </section>
       {enabled ? <>
         <section>
-          <h2 className="text-2xl font-black">数字で見るHarmony Palette</h2>
-          {data.follower && <p className="mt-3">Instagramフォロワー <strong>{data.follower.count.toLocaleString("ja-JP")}人</strong>（{jstDay(new Date(data.follower.acquired_at))}時点）</p>}
-          {latestMonth ? <>
-            <h3 className="mt-3 font-bold">{latestMonth.slice(0, 7)}の媒体実績</h3>
-            <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{metrics.filter((item) => item.month === latestMonth && primaryMetrics.includes(item.metric) && typeof item.value === "number").map((item) => <div key={item.id} className="rounded-xl border border-pink/15 p-3">
-              <dt className="text-sm">{metricLabels[item.metric]}</dt><dd className="text-xl font-black">{Number(item.value).toLocaleString("ja-JP")}</dd><dd className="text-xs">取得日 {jstDay(new Date(item.acquired_at))}{item.provisional ? "・暫定" : ""}</dd></div>)}</dl>
-            <details className="mt-4"><summary className="cursor-pointer font-bold">過去6か月の実績</summary>
-              {months.filter((month) => metrics.some((metric) => metric.month === month)).map((month) => <div key={month} className="mt-3 rounded-xl bg-[#fff6f9] p-4">
-                <h4 className="font-bold">{month.slice(0, 7)}</h4><dl className="grid gap-1 sm:grid-cols-2">{metrics.filter((item) => item.month === month).map((item) => <div key={item.id}><dt className="font-bold">{metricLabels[item.metric]}</dt><dd className="text-sm">{typeof item.value === "number" ? item.value.toLocaleString("ja-JP") : Object.entries(item.value).map(([name, value]) => name + " " + value.toLocaleString("ja-JP")).join("、")}<span className="ml-2 text-xs">取得 {jstDay(new Date(item.acquired_at))}{item.provisional ? "・暫定" : ""}{item.source === "instagram" && item.method === "api" && typeof item.value === "object" ? "・Metaの前月集計" : ""}</span></dd></div>)}</dl>
+          <h2 className="text-2xl font-black">数字で見る Harmony Palette</h2>
+          {metricCards.length > 0 && (
+            <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:grid-cols-2">
+              {metricCards.map(({ id, label, value, unit, period }) => (
+                <div key={id} className="grid grid-rows-subgrid row-span-2 gap-y-2 rounded-2xl border border-pink/20 bg-[#fff6f9] p-3 sm:p-5">
+                  <dt className="text-sm font-bold leading-snug">{label}</dt>
+                  <dd>
+                    <span className="block break-words text-[clamp(1.5rem,6vw,2.25rem)] font-black leading-tight tabular-nums text-[#923550]">
+                      {value.toLocaleString("ja-JP")}{unit && <span className="ml-1 text-sm font-bold">{unit}</span>}
+                    </span>
+                    <span className="mt-1 block text-xs leading-snug text-ink/75">{period}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {latestMonth ? (
+            <details className="group mt-3 rounded-2xl border border-pink/20 bg-white">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#923550] [&::-webkit-details-marker]:hidden">
+                過去6か月の実績
+                <ChevronDown aria-hidden="true" size={18} className="shrink-0 text-[#923550] group-open:rotate-180" />
+              </summary>
+              <div className="grid gap-3 border-t border-pink/15 p-3">
+              {months.filter((month) => metrics.some((metric) => metric.month === month)).map((month) => <div key={month} className="rounded-xl bg-[#fff6f9] p-4">
+                <h3 className="font-bold">{monthLabel(month)}</h3><dl className="grid gap-1 sm:grid-cols-2">{metrics.filter((item) => item.month === month).map((item) => <div key={item.id}><dt className="font-bold">{metricLabels[item.metric]}</dt><dd className="text-sm">{typeof item.value === "number" ? item.value.toLocaleString("ja-JP") : Object.entries(item.value).map(([name, value]) => name + " " + value.toLocaleString("ja-JP")).join("、")}<span className="ml-2 text-xs">取得 {jstDay(new Date(item.acquired_at))}{item.provisional ? "・暫定" : ""}{item.source === "instagram" && item.method === "api" && typeof item.value === "object" ? "・Metaの前月集計" : ""}</span></dd></div>)}</dl>
               </div>)}
+              </div>
             </details>
-          </> : <p className="mt-3">確認済みの月間実績は準備中です。</p>}
+          ) : <p className="mt-3">確認済みの月間実績は準備中です。</p>}
         </section>
         <AdvertisingOffers plans={data.plans} follower={data.follower} availability={data.availability} industries={data.categories} siteKey={siteKey} accepting={accepting}
         afterAvailability={<>
